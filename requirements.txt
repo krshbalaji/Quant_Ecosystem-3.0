@@ -80,6 +80,7 @@ typing_extensions==4.15.0
 tzdata==2026.2
 urllib3==2.6.3
 websocket-client==1.6.1
+python-socketio[client]>=5.11,<6
 websockets==16.0
 win32_setctime==1.2.0
 wrapt==2.1.2
