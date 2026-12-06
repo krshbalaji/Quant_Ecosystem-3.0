@@ -282,7 +282,7 @@ def format_message(
     premium = snapshot["premium_pct"]
     premium_text = "unavailable" if premium is None else f"{premium:.2f}%"
     premium_label = "USDT-implied cross versus Binance BTC/USDT"
-    header = "QE3 GOE global market monitoring started" if startup else "QE3 GOE global market update"
+    header = "QE3 GOW global market monitoring started" if startup else "QE3 GOW global market update"
     if book:
         venue_line = (
             f"CoinSwitch BTC/INR best bid/ask: INR {book['bid']:,.0f} / {book['ask']:,.0f}\n"
@@ -362,7 +362,7 @@ def _configure_logging() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Read-only QE3 GOE world-market monitor with BTC GOW checks")
+    parser = argparse.ArgumentParser(description="Read-only QE3 GOW world-market monitor with BTC GOW checks")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and print a report without sending or saving state")
     parser.add_argument("--force", action="store_true", help="Send a report even when no alert state changed")
     args = parser.parse_args()
@@ -397,7 +397,7 @@ def main() -> int:
     try:
         world_signature = alert_signature(world_watch, _setting)
     except (ValueError, MarketDataError) as exc:
-        logging.error("GOE market alert configuration is invalid: %s", exc)
+        logging.error("GOW market alert configuration is invalid: %s", exc)
         return 1
 
     if args.dry_run:
