@@ -30,6 +30,7 @@ IST = ZoneInfo("Asia/Kolkata")
 
 sys.path.insert(0, str(REPO_ROOT))
 load_dotenv(REPO_ROOT / ".env", override=False)
+from scripts.global_market_watch import alert_signature, fetch_world_watch, format_world_watch
 if not os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_TOKEN"):
     os.environ["TELEGRAM_BOT_TOKEN"] = os.environ["TELEGRAM_TOKEN"]
 
@@ -264,7 +265,14 @@ def classify(snapshot: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def format_message(snapshot: dict[str, Any], states: dict[str, str], startup: bool = False) -> str:
+def format_message(
+    snapshot: dict[str, Any],
+    states: dict[str, str],
+    world_watch: dict[str, Any],
+    world_signature: dict[str, str],
+    previous_world_signature: dict[str, str] | None = None,
+    startup: bool = False,
+) -> str:
     now_local = datetime.now(IST).strftime("%Y-%m-%d %H:%M IST")
     close_time = datetime.fromtimestamp(snapshot["four_hour_close_time_ms"] / 1000, tz=timezone.utc).astimezone(IST)
     close = snapshot["four_hour_close_usd"]
@@ -274,7 +282,7 @@ def format_message(snapshot: dict[str, Any], states: dict[str, str], startup: bo
     premium = snapshot["premium_pct"]
     premium_text = "unavailable" if premium is None else f"{premium:.2f}%"
     premium_label = "USDT-implied cross versus Binance BTC/USDT"
-    header = "QE3 BTC GOW monitoring started" if startup else "QE3 BTC GOW update"
+    header = "QE3 GOE global market monitoring started" if startup else "QE3 GOE global market update"
     if book:
         venue_line = (
             f"CoinSwitch BTC/INR best bid/ask: INR {book['bid']:,.0f} / {book['ask']:,.0f}\n"
@@ -290,7 +298,8 @@ def format_message(snapshot: dict[str, Any], states: dict[str, str], startup: bo
         f"{venue_line}\n"
         f"{premium_label}: {premium_text} ({states['premium_zone']})\n"
         f"4h watch levels: reclaim ${reclaim:,.0f}; breakdown ${breakdown:,.0f} "
-        f"({states['price_zone']})\n"
+        f"({states['price_zone']})\n\n"
+        f"{format_world_watch(world_watch, world_signature, previous_world_signature, _setting)}\n\n"
         "Read-only monitoring. No order was placed."
     )
 
@@ -309,9 +318,15 @@ def _save_state(state: dict[str, Any]) -> None:
     temp_path.replace(STATE_PATH)
 
 
-def _should_notify(snapshot: dict[str, Any], states: dict[str, str], state: dict[str, Any]) -> bool:
+def _should_notify(
+    snapshot: dict[str, Any],
+    states: dict[str, str],
+    world_signature: dict[str, str],
+    state: dict[str, Any],
+) -> bool:
     previous_states = state.get("notified_states")
     signature_changed = previous_states != states
+    world_signature_changed = state.get("world_alert_signature") != world_signature
     last_sent = state.get("last_sent_at")
     heartbeat_hours = max(1.0, _setting("GOW_HEARTBEAT_HOURS", 6.0))
     if not last_sent:
@@ -328,7 +343,13 @@ def _should_notify(snapshot: dict[str, Any], states: dict[str, str], state: dict
         if snapshot["premium_pct"] is not None and previous_premium is not None
         else 0
     )
-    return signature_changed or price_move >= 2.5 or premium_move >= 2.5 or elapsed.total_seconds() >= heartbeat_hours * 3600
+    return (
+        signature_changed
+        or world_signature_changed
+        or price_move >= 2.5
+        or premium_move >= 2.5
+        or elapsed.total_seconds() >= heartbeat_hours * 3600
+    )
 
 
 def _configure_logging() -> None:
@@ -341,7 +362,7 @@ def _configure_logging() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Read-only BTC GOW monitor")
+    parser = argparse.ArgumentParser(description="Read-only QE3 GOE world-market monitor with BTC GOW checks")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and print a report without sending or saving state")
     parser.add_argument("--force", action="store_true", help="Send a report even when no alert state changed")
     args = parser.parse_args()
@@ -371,14 +392,22 @@ def main() -> int:
                 _save_state(state)
         return 1
 
+    # Keep the existing BTC feed alive when the independent world feed is unavailable.
+    world_watch = fetch_world_watch()
+    try:
+        world_signature = alert_signature(world_watch, _setting)
+    except (ValueError, MarketDataError) as exc:
+        logging.error("GOE market alert configuration is invalid: %s", exc)
+        return 1
+
     if args.dry_run:
-        print(format_message(snapshot, states, startup=not bool(state)))
+        print(format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state)))
         return 0
 
     recovering = bool(state.get("last_error"))
-    should_send = args.force or recovering or _should_notify(snapshot, states, state)
+    should_send = args.force or recovering or _should_notify(snapshot, states, world_signature, state)
     if should_send:
-        message = format_message(snapshot, states, startup=not bool(state.get("last_sent_at")))
+        message = format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at")))
         if recovering:
             message = "GOW data feed recovered.\n" + message
         if not notifier.send(message):
@@ -394,6 +423,7 @@ def main() -> int:
     state["last_observed_at"] = snapshot["observed_at"]
     state["last_observed_price"] = snapshot["global_price_usd"]
     state["last_observed_premium"] = snapshot["premium_pct"]
+    state["world_alert_signature"] = world_signature
     _save_state(state)
     return 0
 
