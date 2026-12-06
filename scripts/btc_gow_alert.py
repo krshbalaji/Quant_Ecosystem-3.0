@@ -23,6 +23,7 @@ STATE_PATH = REPO_ROOT / "state" / "gow_btc_alert_state.json"
 LOG_PATH = REPO_ROOT / "state" / "gow_btc_alert.log"
 BINANCE_BASE_URL = "https://data-api.binance.vision"
 COINSWITCH_SOCKET_URL = "wss://ws.coinswitch.co/"
+COINSWITCH_EXCHANGE = "coinswitchx"
 COINSWITCH_NAMESPACE = "/coinswitchx"
 COINSWITCH_BOOK_EVENT = "FETCH_ORDER_BOOK_CS_PRO"
 IST = ZoneInfo("Asia/Kolkata")
@@ -179,7 +180,7 @@ def _coin_switch_depths(timeout_seconds: float = 12.0) -> dict[str, dict[str, fl
             COINSWITCH_SOCKET_URL,
             namespaces=[COINSWITCH_NAMESPACE],
             transports=["websocket"],
-            socketio_path="/pro/realtime-rates-socket/spot",
+            socketio_path=f"/pro/realtime-rates-socket/spot/{COINSWITCH_EXCHANGE}",
             wait=True,
             wait_timeout=timeout_seconds,
         )
