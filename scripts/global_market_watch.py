@@ -1,4 +1,4 @@
-"""Read-only, representative world-market watch for the interim GOE alerts."""
+"""Read-only, representative world-market watch for the interim GOW alerts."""
 
 from __future__ import annotations
 
@@ -64,8 +64,8 @@ _FRESHNESS_HOURS = {
 
 
 def configured_markets() -> list[dict[str, str]]:
-    """Return the default world watch or a bounded GOE_SYMBOLS override."""
-    override = os.getenv("GOE_SYMBOLS", "").strip()
+    """Return the default world watch or a bounded GOW_SYMBOLS override."""
+    override = os.getenv("GOW_SYMBOLS", "").strip()
     symbols = [part.strip().upper() for part in override.split(",") if part.strip()] if override else [
         symbol for symbol, _, _ in DEFAULT_MARKETS
     ]
@@ -196,12 +196,12 @@ def fetch_world_watch() -> dict[str, Any]:
 
 def category_threshold(category: str, setting) -> float:
     defaults = {
-        "index": ("GOE_ALERT_INDEX_PCT", 1.5),
-        "fx": ("GOE_ALERT_FX_PCT", 0.8),
-        "commodity": ("GOE_ALERT_COMMODITY_PCT", 2.5),
-        "volatility": ("GOE_ALERT_VOLATILITY_PCT", 10.0),
-        "crypto": ("GOE_ALERT_CRYPTO_PCT", 5.0),
-        "custom": ("GOE_ALERT_CUSTOM_PCT", 2.0),
+        "index": ("GOW_ALERT_INDEX_PCT", 1.5),
+        "fx": ("GOW_ALERT_FX_PCT", 0.8),
+        "commodity": ("GOW_ALERT_COMMODITY_PCT", 2.5),
+        "volatility": ("GOW_ALERT_VOLATILITY_PCT", 10.0),
+        "crypto": ("GOW_ALERT_CRYPTO_PCT", 5.0),
+        "custom": ("GOW_ALERT_CUSTOM_PCT", 2.0),
     }
     name, default = defaults.get(category, defaults["custom"])
     threshold = setting(name, default)
@@ -277,10 +277,10 @@ def format_world_watch(
             if item:
                 threshold = category_threshold(item.get("category", "custom"), setting)
                 event_text.append(f"{item['label']} {item['move_pct']:+.2f}% (threshold {threshold:g}%)")
-        lines.append("GOE move alerts: " + "; ".join(event_text))
+        lines.append("GOW move alerts: " + "; ".join(event_text))
     if cleared:
         labels = [next((item["label"] for item in items if item["symbol"] == symbol), symbol) for symbol in cleared]
-        lines.append("GOE move alerts cleared: " + ", ".join(labels))
+        lines.append("GOW move alerts cleared: " + ", ".join(labels))
     if not entered and not cleared:
-        lines.append("GOE move alerts: none currently beyond configured thresholds")
+        lines.append("GOW move alerts: none currently beyond configured thresholds")
     return "\n".join(lines)
