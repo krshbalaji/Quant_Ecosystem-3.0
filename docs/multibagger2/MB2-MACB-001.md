@@ -827,3 +827,34 @@ A separate portfolio snapshot adapter must define an explicit source-sheet and h
 
 **MB2 disposition:** Keep the Screener CSV-to-evidence mappings disabled pending a representative Screener export. Treat brokerage holdings statements as a separate portfolio-data source, outside issuer evidence and multibagger scoring.
 
+
+---
+
+## Revision 1.8 — Holdings Header Map
+
+**Revision date:** 2026-12-10  
+**Status:** Provisional header map from workbook structure only. No position rows or account-specific values are included.
+
+The observed headers support staging raw portfolio-position fields. Their destination meanings remain provisional until instrument identity, sign convention, currency and as-of basis are resolved per source sheet.
+
+| Observed source header(s) | Provisional staged field | Mapping rule |
+| --- | --- | --- |
+| `Stock Name`, `Name` | `display_name_raw` | Preserve as a label. Do not use the label alone as a QE3 symbol or canonical issuer ID. |
+| `ISIN` | `isin_raw` | Candidate instrument identifier. Resolve through a reviewed security master before mapping to a tradable symbol or company ID. |
+| `Quantity`, `Qty` | `quantity_raw` | Preserve source value and sign. Do not assume a positive quantity means a long position until source semantics are confirmed. |
+| `Average buy price`, `Buy price`, `Avg Buy Price ($)` | `average_cost_raw` | Keep currency and per-unit basis unresolved until confirmed for that worksheet. |
+| `Buy value`, `Invested value`, `Invested Amount ($)` | `reported_cost_total_raw` | Retain as a source control for reconciliation; do not silently derive or replace average cost. |
+| `Closing price`, `LTP ($)`, `Previous close` | `reported_price_raw` | Preserve the exact source header and mark type. Treat `Previous close` as a distinct mark from closing or last-traded price. |
+| `Closing value`, `Current value`, `Current Value ($)` | `reported_market_value_raw` | Retain for reconciliation with quantity and price only after currency and valuation timing are known. |
+| `Unrealised P&L`, `Unrealised P&L %`, `P&L ($)`, `Day P&L ($)`, `1D Change`, `Weight` | `reported_metric_raw` | Keep the metric name and source value. Do not use these fields as position quantity or unit cost. Distinguish daily change from unrealized P&L. |
+
+### Promotion requirements
+
+- Store the original workbook as an immutable source artifact and preserve each source worksheet, exact header, raw cell value and row locator.
+- Resolve each ISIN to a stable instrument record, including exchange/listing where relevant. Keep unresolved or duplicate matches quarantined.
+- Declare currency, quantity precision/sign, as-of time, price type and cost-basis convention separately for each worksheet. Do not mix currencies or infer a global currency from the workbook.
+- Reconcile reported cost, market value and P&L only when their period, currency, fees and calculation basis align. Preserve source values separately from any computed checks.
+- The existing `PortfolioEngine.replace_positions` interface accepts `symbol`, `net_qty` and `avg_price` and cannot retain ISIN, currency, as-of time or source provenance. Do not promote a workbook snapshot directly into that state until a separate snapshot contract preserves those fields and replacement behavior is reviewed.
+
+**Disposition:** This header map is for a future portfolio snapshot staging adapter. It remains outside `mb2.evidence-ref.v1`, MB2 scoring and GOW publication. No workbook values were uploaded, no positions were changed and no broker route was invoked.
+
