@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import sys
+import tempfile
 import threading
 import time
 from datetime import datetime, timezone
@@ -15,6 +17,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
+from filelock import FileLock, Timeout as FileLockTimeout
 from dotenv import load_dotenv
 
 
@@ -74,9 +77,12 @@ class TelegramAlertSender:
 
 def _setting(name: str, default: float) -> float:
     try:
-        return float(os.getenv(name, str(default)))
+        value = float(os.getenv(name, str(default)))
     except (TypeError, ValueError) as exc:
         raise MarketDataError(f"Invalid alert setting: {name}") from exc
+    if not math.isfinite(value):
+        raise MarketDataError(f"Invalid alert setting: {name}")
+    return value
 
 
 def _binance_get(path: str, params: dict[str, str]) -> Any:
@@ -92,45 +98,95 @@ def _binance_get(path: str, params: dict[str, str]) -> Any:
         raise MarketDataError("Binance returned an unreadable market-data response") from exc
 
 
-def _latest_closed_candles(interval: str, limit: int = 4) -> list[dict[str, float]]:
+def _latest_closed_candles(interval: str, limit: int = 6) -> list[dict[str, float]]:
+    durations = {"1h": 3_600_000, "4h": 14_400_000}
+    if interval not in durations:
+        raise MarketDataError(f"Unsupported Binance candle interval: {interval}")
     rows = _binance_get(
         "/api/v3/klines",
         {"symbol": "BTCUSDT", "interval": interval, "limit": str(limit)},
     )
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise MarketDataError(f"Binance {interval} candles are missing")
     now_ms = int(time.time() * 1000)
-    closed = [row for row in rows if len(row) >= 7 and int(row[6]) <= now_ms]
+    parsed: list[dict[str, float]] = []
+    for row in rows:
+        if not isinstance(row, (list, tuple)) or len(row) < 7:
+            raise MarketDataError(f"Binance {interval} candle has an invalid row shape")
+        try:
+            open_time = int(row[0])
+            close_time = int(row[6])
+            close = float(row[4])
+            high = float(row[2])
+            low = float(row[3])
+            open_price = float(row[1])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MarketDataError(f"Binance {interval} candle contains invalid values") from exc
+        values = (close, high, low, open_price)
+        if not all(math.isfinite(value) and value > 0 for value in values):
+            raise MarketDataError(f"Binance {interval} candle contains non-positive or non-finite prices")
+        if close_time < open_time or close_time - open_time >= durations[interval]:
+            raise MarketDataError(f"Binance {interval} candle timestamps are invalid")
+        parsed.append({"open_time": float(open_time), "close": close, "close_time": float(close_time)})
+    for previous, current in zip(parsed, parsed[1:]):
+        if current["open_time"] <= previous["open_time"]:
+            raise MarketDataError(f"Binance {interval} candles are not strictly ordered")
+        if current["open_time"] - previous["open_time"] != durations[interval]:
+            raise MarketDataError(f"Binance {interval} candles contain a missing or discontinuous interval")
+    closed = [row for row in parsed if row["close_time"] < now_ms]
     if len(closed) < 2:
-        raise MarketDataError(f"Binance {interval} candles are missing or stale")
+        raise MarketDataError(f"Binance {interval} candles are missing or not yet closed")
     selected = closed[-2:]
-    return [
-        {
-            "close": float(row[4]),
-            "close_time": float(row[6]),
-        }
-        for row in selected
-    ]
+    max_age_ms = durations[interval] * 2 + 60_000
+    if now_ms - selected[-1]["close_time"] > max_age_ms:
+        raise MarketDataError(f"Binance {interval} latest closed candle is stale")
+    return [{"close": row["close"], "close_time": row["close_time"]} for row in selected]
 
 
 def _normalize_depth(data: dict[str, Any], required: bool) -> dict[str, float] | None:
-    bids = data.get("bids") or []
-    asks = data.get("asks") or []
-    if not bids or not asks:
+    if not isinstance(data, dict):
         if not required:
             return None
-        raise MarketDataError("CoinSwitch order book is empty")
+        raise MarketDataError("CoinSwitch order book has an invalid payload")
+    bids = data.get("bids")
+    asks = data.get("asks")
+    if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
+        if not required:
+            return None
+        raise MarketDataError("CoinSwitch order book is empty or malformed")
+
+    def parse_levels(levels: list[Any], side: str) -> list[tuple[float, float]]:
+        parsed: list[tuple[float, float]] = []
+        for level in levels:
+            if not isinstance(level, (list, tuple)) or len(level) < 2:
+                raise MarketDataError(f"CoinSwitch {side} depth level has an invalid shape")
+            try:
+                price, quantity = float(level[0]), float(level[1])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise MarketDataError(f"CoinSwitch {side} depth level has invalid values") from exc
+            if not math.isfinite(price) or not math.isfinite(quantity) or price <= 0 or quantity <= 0:
+                raise MarketDataError(f"CoinSwitch {side} depth level is non-positive or non-finite")
+            parsed.append((price, quantity))
+        return parsed
+
+    bid_levels = parse_levels(bids, "bid")
+    ask_levels = parse_levels(asks, "ask")
     try:
-        bid = max(float(level[0]) for level in bids)
-        ask = min(float(level[0]) for level in asks)
-        timestamp_ms = int(data["timestamp"])
-    except (KeyError, TypeError, ValueError, IndexError) as exc:
-        raise MarketDataError("CoinSwitch order-book fields are invalid") from exc
-    if bid <= 0 or ask <= 0 or ask < bid:
-        raise MarketDataError("CoinSwitch order book has invalid prices")
+        raw_timestamp = float(data["timestamp"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise MarketDataError("CoinSwitch order-book timestamp is invalid") from exc
+    if not math.isfinite(raw_timestamp) or raw_timestamp <= 0:
+        raise MarketDataError("CoinSwitch order-book timestamp is invalid")
+    timestamp_ms = int(raw_timestamp)
+    bid = max(price for price, _ in bid_levels)
+    ask = min(price for price, _ in ask_levels)
+    if ask < bid:
+        raise MarketDataError("CoinSwitch order book is crossed")
     age_seconds = (int(time.time() * 1000) - timestamp_ms) / 1000
-    if age_seconds < -60 or age_seconds > 900:
+    if age_seconds < -30 or age_seconds > 120:
         if not required:
             return None
-        raise MarketDataError("CoinSwitch order book is stale")
+        raise MarketDataError("CoinSwitch order book is stale or timestamp is in the future")
     midpoint = (bid + ask) / 2
     return {
         "bid": bid,
@@ -208,8 +264,10 @@ def fetch_snapshot() -> dict[str, Any]:
     ticker = _binance_get("/api/v3/ticker/price", {"symbol": "BTCUSDT"})
     try:
         global_price = float(ticker["price"])
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise MarketDataError("Binance ticker response is invalid") from exc
+    if not math.isfinite(global_price) or global_price <= 0:
+        raise MarketDataError("Binance ticker price must be finite and positive")
 
     hourly = _latest_closed_candles("1h")
     four_hour = _latest_closed_candles("4h")
@@ -225,9 +283,12 @@ def fetch_snapshot() -> dict[str, Any]:
         venue_error = str(exc)
     premium_pct = None
     if local_book and usdt_inr_book:
-        global_inr = global_price * usdt_inr_book["mid"]
-        if global_inr > 0:
-            premium_pct = ((local_book["mid"] / global_inr) - 1) * 100
+        if abs(local_book["timestamp_ms"] - usdt_inr_book["timestamp_ms"]) <= 60_000:
+            global_inr = global_price * usdt_inr_book["mid"]
+            if global_inr > 0 and math.isfinite(global_inr):
+                premium_pct = ((local_book["mid"] / global_inr) - 1) * 100
+        else:
+            venue_error = "CoinSwitch BTC/INR and USDT/INR books are not synchronized"
 
     latest_hour, prior_hour = hourly[-1], hourly[-2]
     if prior_hour["close"] <= 0:
@@ -306,16 +367,65 @@ def format_message(
 
 def _load_state() -> dict[str, Any]:
     try:
-        return json.loads(STATE_PATH.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {}
+        raw = STATE_PATH.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {"schema_version": 1}
+    except OSError as exc:
+        raise MarketDataError("GOW state file cannot be read") from exc
+    try:
+        state = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise MarketDataError("GOW state file contains malformed JSON; preserve it for inspection") from exc
+    if not isinstance(state, dict):
+        raise MarketDataError("GOW state file must contain a JSON object")
+    if "schema_version" in state and state["schema_version"] != 1:
+        raise MarketDataError("GOW state file has an unsupported schema version")
+    dict_fields = ("notified_states", "world_alert_signature")
+    for key in dict_fields:
+        if key in state and (not isinstance(state[key], dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in state[key].items()
+        )):
+            raise MarketDataError(f"GOW state field {key} has an invalid schema")
+    for key in ("last_sent_at", "last_observed_at", "last_error"):
+        if key in state and state[key] is not None and not isinstance(state[key], str):
+            raise MarketDataError(f"GOW state field {key} must be text")
+    for key in ("last_observed_price", "last_observed_premium"):
+        value = state.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                  or not math.isfinite(float(value))):
+            raise MarketDataError(f"GOW state field {key} must be a finite number or null")
+    if state.get("last_observed_price") is not None and state["last_observed_price"] <= 0:
+        raise MarketDataError("GOW state last_observed_price must be positive")
+    if state.get("last_sent_at"):
+        try:
+            datetime.fromisoformat(state["last_sent_at"])
+        except ValueError as exc:
+            raise MarketDataError("GOW state last_sent_at is not a valid timestamp") from exc
+    state["schema_version"] = 1
+    return state
 
 
 def _save_state(state: dict[str, Any]) -> None:
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = STATE_PATH.with_suffix(".tmp")
-    temp_path.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
-    temp_path.replace(STATE_PATH)
+    payload = json.dumps(state, sort_keys=True, allow_nan=False)
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=STATE_PATH.parent,
+            prefix=STATE_PATH.name + ".", suffix=".tmp", delete=False,
+        ) as handle:
+            temp_name = handle.name
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, STATE_PATH)
+    except (OSError, TypeError, ValueError) as exc:
+        if temp_name:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
+        raise MarketDataError("GOW state could not be saved atomically") from exc
 
 
 def _should_notify(
@@ -361,15 +471,10 @@ def _configure_logging() -> None:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Read-only QE3 GOW world-market monitor with BTC GOW checks")
-    parser.add_argument("--dry-run", action="store_true", help="Fetch and print a report without sending or saving state")
-    parser.add_argument("--force", action="store_true", help="Send a report even when no alert state changed")
-    args = parser.parse_args()
-    _configure_logging()
-    notifier = TelegramAlertSender()
+def _run_scan(args: argparse.Namespace) -> int:
     state = _load_state()
-    if not notifier.enabled():
+    notifier = TelegramAlertSender()
+    if not args.dry_run and not notifier.enabled():
         logging.error("Telegram sender is not configured")
         return 1
 
@@ -380,19 +485,18 @@ def main() -> int:
         reason = str(exc)
         logging.error("GOW scan could not complete: %s", reason)
         if not args.dry_run and notifier.enabled() and state.get("last_error") != reason:
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\n{reason}\nNo order was placed."):
+            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\\n{reason}\\nNo order was placed."):
                 state["last_error"] = reason
                 _save_state(state)
         return 1
     except Exception:
-        logging.error("GOW scan could not complete because of an unexpected internal error")
+        logging.exception("GOW scan could not complete because of an unexpected internal error")
         if not args.dry_run and notifier.enabled() and state.get("last_error") != "unexpected_internal_error":
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
+            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\\nUnexpected internal error. Check the local GOW log. No order was placed."):
                 state["last_error"] = "unexpected_internal_error"
                 _save_state(state)
         return 1
 
-    # Keep the existing BTC feed alive when the independent world feed is unavailable.
     world_watch = fetch_world_watch()
     try:
         world_signature = alert_signature(world_watch, _setting)
@@ -401,7 +505,7 @@ def main() -> int:
         return 1
 
     if args.dry_run:
-        print(format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state)))
+        print(format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at"))))
         return 0
 
     recovering = bool(state.get("last_error"))
@@ -409,7 +513,7 @@ def main() -> int:
     if should_send:
         message = format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at")))
         if recovering:
-            message = "GOW data feed recovered.\n" + message
+            message = "GOW data feed recovered.\\n" + message
         if not notifier.send(message):
             logging.error("Telegram delivery failed; will retry on the next scheduled scan")
             return 1
@@ -426,6 +530,21 @@ def main() -> int:
     state["world_alert_signature"] = world_signature
     _save_state(state)
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Read-only QE3 GOW world-market monitor with BTC GOW checks")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch and print a report without sending or saving state")
+    parser.add_argument("--force", action="store_true", help="Send a report even when no alert state changed")
+    args = parser.parse_args()
+    _configure_logging()
+    lock = FileLock(str(STATE_PATH) + ".lock")
+    try:
+        with lock.acquire(timeout=0):
+            return _run_scan(args)
+    except FileLockTimeout:
+        logging.warning("Another GOW scan is already running; this invocation exits without changing state")
+        return 2
 
 
 if __name__ == "__main__":
