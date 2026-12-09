@@ -100,7 +100,7 @@ def test_state_rejects_non_finite_values(tmp_path, monkeypatch):
     path = tmp_path / "state.json"
     path.write_text('{"last_observed_price": NaN}', encoding="utf-8")
     monkeypatch.setattr(btc, "STATE_PATH", path)
-    with pytest.raises(btc.MarketDataError, match="finite number"):
+    with pytest.raises(btc.MarketDataError, match="non-standard JSON"):
         btc._load_state()
 
 
@@ -134,3 +134,32 @@ def test_dry_run_does_not_require_telegram_credentials(tmp_path, monkeypatch, ca
     assert btc.main() == 0
     assert "dry-run report" in capsys.readouterr().out
     assert not (tmp_path / "state.json").exists()
+
+
+
+def test_coin_switch_premium_requires_synchronized_snapshots(monkeypatch):
+    now_ms = 1_800_000_000_000
+    monkeypatch.setattr(btc, "_binance_get", lambda *_args, **_kwargs: {"price": "100000"})
+    candles = [{"close": 100000.0, "close_time": float(now_ms - 1000)},
+               {"close": 101000.0, "close_time": float(now_ms - 500)}]
+    monkeypatch.setattr(btc, "_latest_closed_candles", lambda *_args, **_kwargs: candles)
+    monkeypatch.setattr(btc, "_coin_switch_depths", lambda: {
+        "BTC/INR": {"bid": 8_000_000.0, "ask": 8_010_000.0, "mid": 8_005_000.0,
+                    "spread_pct": 0.1, "timestamp_ms": float(now_ms)},
+        "USDT/INR": {"bid": 83.0, "ask": 84.0, "mid": 83.5,
+                     "spread_pct": 1.0, "timestamp_ms": float(now_ms - 120_000)},
+    })
+    snapshot = btc.fetch_snapshot()
+    assert snapshot["premium_pct"] is None
+    assert "not synchronized" in snapshot["venue_error"]
+
+
+def test_scan_lock_prevents_overlapping_runs(tmp_path, monkeypatch):
+    state_path = tmp_path / "state.json"
+    monkeypatch.setattr(btc, "STATE_PATH", state_path)
+    monkeypatch.setattr(btc, "LOG_PATH", tmp_path / "gow.log")
+    monkeypatch.setattr(btc, "_configure_logging", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["btc_gow_alert.py", "--dry-run"])
+    lock = btc.FileLock(str(state_path) + ".lock")
+    with lock:
+        assert btc.main() == 2
