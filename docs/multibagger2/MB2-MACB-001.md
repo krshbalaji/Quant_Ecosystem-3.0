@@ -737,3 +737,19 @@ The Phase 2 candidate audit is complete. The runtime consolidation change set is
 The next implementable Phase 2 change set is a source-backed MB2 fundamentals adapter and data-quality layer, with a separate optional technical-context adapter. Before writing it, select or provide an NSE fundamentals source and settle its usage/licensing constraints, historical depth, update cadence, issuer/instrument mapping and available reporting-period fields. The adapter can then be specified against `mb2.evidence-ref.v1` and `mb2.opportunity.v1`, preserving missing values as unavailable.
 
 No broker connections, market orders or LIVE execution are part of this audit or the next proposed Phase 2 scope.
+
+
+---
+
+## Revision 1.5 — Phase 2 Source Decision & CSV Staging Adapter
+
+**Revision date:** 2026-12-09  
+**Source decision:** Use manually exported Screener.in CSV files as the initial local input format. Screener's support guide states that it provides no API, supports CSV export for use in scripts, includes NSE/BSE exchange codes and industry, and makes export a Premium feature ([Screener CSV export guide](https://support.screener.in/article/28-export-screen-results)). This selection fits the previously described Screener.in research source and avoids automated scraping, API calls and a cloud service. Export access may require an existing Premium subscription; no subscription was purchased or enabled.
+
+**Code change:** `quant_ecosystem/adapters/screener_csv_ingest.py` was added in commit `3968f6d8a5da7112c632a259b2d6c2b266f9a14b`. It reads a user-provided UTF-8/UTF-8-SIG CSV locally and emits immutable staging rows with the source file name, SHA-256, ingestion timestamp, optional user-supplied export timestamp, company name, available NSE/BSE codes, industry and all original header/value pairs. It flags absent or duplicated exchange codes and rejects ambiguous/duplicate headers, rows with excess values, missing company names and empty exports.
+
+**Evidence boundary:** The importer does not fetch or scrape Screener, assign a canonical `company_id`, infer a reporting period, parse values as financial metrics, assign currency/unit, map fields to `mb2.evidence-ref.v1`, or calculate research scores. The raw rows are staging inputs, not verified evidence or publishable MB2 opportunities. Unknown and blank values remain raw; no placeholders are introduced.
+
+**Next Phase 2 evidence:** Provide one representative Screener CSV export with any private account or portfolio columns removed. Map its exact headers and temporal basis to the evidence contract, confirm which fields are quarterly/annual/latest snapshots and whether values are standalone or consolidated, then define explicit field mappings. Until that mapping is reviewed, the importer remains a staging component outside the scoring and GOW publication paths.
+
+No network client, broker adapter, order route or LIVE execution code was added.
