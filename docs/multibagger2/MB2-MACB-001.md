@@ -910,4 +910,19 @@ The synthetic fixture `docs/multibagger2/fixtures/mb2_synthetic_screener_export.
 `infer_field_mappings` creates exact-header mappings only for uniquely identified fundamental metrics whose period, unit, required currency and consolidation basis are explicit in the header. Scale labels such as `INR crore` are retained as units; numeric values are not converted. The candidate mapper continues to emit `UNVERIFIED` candidates only, with no canonical company ID, evidence ID, scoring or publication.
 
 **Limit:** Alias discovery identifies likely meanings but does not establish the provider's accounting definition, sign convention, period interpretation or source truth. Replace or confirm the aliases against a real Screener export before production use. Every unmapped or review-required column remains visible in the report rather than silently disappearing.
+---
 
+## Revision 2.1 — Content-Based Column Profiling
+
+**Revision date:** 2026-12-10
+**Status:** Synthetic mapping run only; no real Screener export has been validated.
+
+Column discovery samples up to 200 data rows per column from a CSV or staged batch. It profiles value shape and explicit markers for reporting periods, consolidation basis, metric labels, security identifiers, percentages, currency and scale, numeric values, dates, booleans and text. The profile reports counts and candidate roles without retaining sampled raw cell values.
+
+For a header that suggests a supported fundamental field, the sample must be consistent with that field before infer_field_mappings creates a mapping candidate. Mixed cell types are marked for review, and common missing-value markers are excluded from type profiling while remaining unchanged in staged raw values. Explicit percentage or currency markers can corroborate units. A bare numeric column does not identify whether it is revenue, profit, price or another measure, and a six-digit number alone is not treated as a security identifier.
+
+When a header is unfamiliar, content can identify self-describing roles such as a reporting-period column, consolidation-basis column, metric-name column or ISIN/ticker-like identifier. Other uniform columns receive a type-only disposition; mixed columns receive a review disposition. Every source column stays represented in the report and raw staging record.
+
+The synthetic fixture still produces three unverified fundamental mapping candidates for Net Sales/Revenue, PAT/Net Profit and ROE. Sales Growth remains blocked pending consolidation basis. Custom Memo is classified by its text contents only and receives no metric mapping. Candidates retain no canonical company ID or evidence ID and remain ineligible for scoring and publication.
+
+**Limit:** Content profiling corroborates data type and explicit self-describing values; it does not verify provider definitions or infer semantic meaning from numeric magnitude. Confirm any production field mapping against a representative export and source documentation.
