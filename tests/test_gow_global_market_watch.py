@@ -76,3 +76,15 @@ def test_provider_unavailable_is_distinct_from_missing(monkeypatch):
     result = watch.fetch_world_watch()
     assert result["items"][0]["status"] == "provider_unavailable"
     assert result["feed_error"] == "provider_unavailable"
+
+
+
+def test_one_hour_move_skips_sparse_nan_rows_from_batched_provider():
+    now = datetime(2026, 12, 1, 12, 20, tzinfo=timezone.utc)
+    stamps = [now - timedelta(hours=4), now - timedelta(hours=3),
+              now - timedelta(hours=2), now - timedelta(hours=1)]
+    frame = _frame(stamps, [100, float("nan"), 101, float("nan")])
+    result = watch._one_hour_move(frame, now, "crypto")
+    assert result is not None
+    assert result[0] == 101
+    assert result[3] == "active"
