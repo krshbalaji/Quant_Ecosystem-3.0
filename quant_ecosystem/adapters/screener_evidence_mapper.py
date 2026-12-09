@@ -449,8 +449,8 @@ def _content_consistency(
 
     expected = {
         "company_name": {"TEXT_VALUE"},
-        "nse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "TEXT_VALUE"},
-        "bse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "TEXT_VALUE"},
+        "nse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "NUMERIC_VALUE", "TEXT_VALUE"},
+        "bse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "NUMERIC_VALUE", "TEXT_VALUE"},
         "industry": {"TEXT_VALUE"},
         "reporting_period": {"REPORTING_PERIOD"},
         "consolidation_basis": {"CONSOLIDATION_BASIS"},
@@ -476,7 +476,6 @@ def _content_only_classification(
         "CONSOLIDATION_BASIS": ("consolidation_basis", "metadata", "IDENTIFIED_BY_CONTENT"),
         "METRIC_NAME": ("metric_name", "metadata", "IDENTIFIED_BY_CONTENT"),
         "SECURITY_IDENTIFIER": ("security_identifier", "identity", "IDENTIFIED_BY_CONTENT"),
-        "NUMERIC_IDENTIFIER": ("security_identifier", "identity", "IDENTIFIED_BY_CONTENT"),
     }
     if profile.content_shape in content_roles:
         field, category, decision = content_roles[profile.content_shape]
@@ -563,27 +562,28 @@ def _discover_one_header(
     )
 
     if not canonical and not candidates:
-        content_field, content_candidates, content_category, content_decision = (
-            _content_only_classification(content_profile)
-        )
-        if content_decision != "UNMAPPED_VISIBLE":
-            canonical = content_field
-            candidates = content_candidates
-            category = content_category
-            decision = content_decision
-            method = "content_profile"
-            reason = (
-                "cell values identify a content role; they do not establish a "
-                "specific financial metric"
-            )
-            if category == "metadata" and content_consistency == "CONTENT_ONLY":
-                content_consistency = "CORROBORATES"
-        elif content_profile and content_profile.content_shape == "MIXED":
+        if content_profile and content_profile.content_shape == "MIXED":
             decision = "CONTENT_MIXED_REVIEW"
             category = "content_type"
             candidates = content_profile.role_candidates
             method = "content_profile"
             reason = "cell types are mixed; inspect the column before mapping"
+        else:
+            content_field, content_candidates, content_category, content_decision = (
+                _content_only_classification(content_profile)
+            )
+            if content_decision != "UNMAPPED_VISIBLE":
+                canonical = content_field
+                candidates = content_candidates
+                category = content_category
+                decision = content_decision
+                method = "content_profile"
+                reason = (
+                    "cell values identify a content role; they do not establish a "
+                    "specific financial metric"
+                )
+                if category == "metadata" and content_consistency == "CONTENT_ONLY":
+                    content_consistency = "CORROBORATES"
 
     if category == "fundamental_metric":
         if content_profile is None:
@@ -613,15 +613,28 @@ def _discover_one_header(
             decision = "CONTENT_CONFLICT"
             promotion = "BLOCKED_CONTENT_CONFLICT"
     elif category == "content_type":
-        promotion = "CONTENT_TYPE_ONLY"
+        promotion = (
+            "CONTENT_REVIEW_REQUIRED"
+            if content_consistency == "MIXED_REVIEW"
+            else "CONTENT_TYPE_ONLY"
+        )
     else:
         promotion = "UNMAPPED_OR_REVIEW"
+
+    if content_consistency == "MIXED_REVIEW" and decision in {
+        "IDENTIFIED", "IDENTIFIED_BY_CONTENT", "CONTENT_TYPE_ONLY",
+    }:
+        decision = "CONTENT_MIXED_REVIEW"
+        promotion = "CONTENT_REVIEW_REQUIRED"
+        reason = reason + "; sampled cell values contain multiple content types"
 
     if duplicate:
         decision = "AMBIGUOUS_DUPLICATE"
         promotion = "BLOCKED_DUPLICATE"
         reason = reason + "; header collides with another column after normalization"
-    elif not canonical and candidates and decision not in {"NEAR_MATCH_REVIEW", "CONTENT_MIXED_REVIEW"}:
+    elif not canonical and candidates and decision not in {
+        "NEAR_MATCH_REVIEW", "CONTENT_MIXED_REVIEW", "CONTENT_TYPE_ONLY",
+    }:
         decision = "AMBIGUOUS"
 
     return ColumnDiscovery(
