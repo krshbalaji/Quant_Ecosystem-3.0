@@ -753,3 +753,61 @@ No broker connections, market orders or LIVE execution are part of this audit or
 **Next Phase 2 evidence:** Provide one representative Screener CSV export with any private account or portfolio columns removed. Map its exact headers and temporal basis to the evidence contract, confirm which fields are quarterly/annual/latest snapshots and whether values are standalone or consolidated, then define explicit field mappings. Until that mapping is reviewed, the importer remains a staging component outside the scoring and GOW publication paths.
 
 No network client, broker adapter, order route or LIVE execution code was added.
+
+---
+
+## Revision 1.6 — Generic Screener-to-Evidence Mapping Template
+
+**Revision date:** 2026-12-09  
+**Status:** Generic template only; no source fields are approved for scoring because a representative export was not supplied.
+
+This template defines the information required to review each mapping. It does not define Screener column names, financial units, period semantics, or a production parser. Leave unresolved values unset and keep mappings disabled.
+
+### Mapping template
+
+```yaml
+source_artifact:
+  source_id: screener.in
+  file_name: null
+  sha256: null
+  retrieved_at_utc: null
+  source_export_time: null # null unless explicitly stated by the export or user
+
+entity_mapping:
+  source_identity_columns: [] # exact headers only
+  canonical_company_id: null # must come from a reviewed exchange-code crosswalk
+  identity_status: UNRESOLVED # VERIFIED | AMBIGUOUS | UNRESOLVED
+
+field_mappings:
+  - source_header_exact: null
+    target_claim_or_field: null
+    claim_kind: UNVERIFIED
+    value_parser: null # explicit parser; no inferred scaling
+    unit: UNKNOWN
+    currency: UNKNOWN
+    reporting_period:
+      source_header_exact: null
+      raw_value: null
+      normalized_period: null # only if directly supported by source
+      basis: UNKNOWN # QUARTER | FY | TTM | AS_OF_DATE | UNKNOWN
+    consolidation_basis: UNKNOWN # STANDALONE | CONSOLIDATED | UNKNOWN
+    transformation: null # document any arithmetic; default is no transformation
+    missing_or_invalid_policy: PRESERVE_AS_UNAVAILABLE
+    validation_rules: []
+    evidence_locator: null # source artifact + row/header locator
+    mapping_status: DISABLED_PENDING_REVIEW
+```
+
+### Review and promotion rules
+
+- Preserve the source CSV unchanged; retain its SHA-256, exact headers, raw cell values and row locator. The staging importer remains the source artifact recorder.
+- Map company identity only from an explicitly reviewed NSE/BSE code crosswalk. Names alone do not resolve identity; ambiguous or missing codes stay unresolved.
+- Set every `source_header_exact` to a header observed in the actual export. Do not infer a field from a familiar label or position.
+- Keep raw reported text separate from any normalized value. Declare a parser, unit, currency and any scaling or transformation before using a normalized value.
+- Record the reporting period and whether the figures are standalone or consolidated only when explicitly available or independently verified. Otherwise retain `UNKNOWN` and do not score that claim.
+- Use `UNVERIFIED` until the value is tied to an adequate source citation and its claim type is reviewed. Do not represent a third-party snapshot as a reported fact solely because it looks financial.
+- Keep blanks, unsupported values, parse failures, conflicting values and duplicate identity matches unavailable or quarantined; do not replace them with zero, defaults or guessed values.
+- Promote a field mapping only after a representative export has been reconciled against cited source records, each field rule has been reviewed, and the evidence record satisfies `mb2.evidence-ref.v1`. Record reviewer and mapping version.
+- Until those conditions are met, these fields are staging-only and remain excluded from MB2 scores, opportunities and GOW publication.
+
+**Remaining prerequisite:** A sanitized representative export is still needed to replace this generic template with verified header, period, unit and consolidation mappings. No new runtime parser, scoring integration, network path, broker route or LIVE execution behavior is introduced by this revision.
