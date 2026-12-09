@@ -125,6 +125,8 @@ def _latest_closed_candles(interval: str, limit: int = 6) -> list[dict[str, floa
         values = (close, high, low, open_price)
         if not all(math.isfinite(value) and value > 0 for value in values):
             raise MarketDataError(f"Binance {interval} candle contains non-positive or non-finite prices")
+        if high < max(open_price, close) or low > min(open_price, close) or low > high:
+            raise MarketDataError(f"Binance {interval} candle has inconsistent OHLC values")
         if close_time < open_time or close_time - open_time >= durations[interval]:
             raise MarketDataError(f"Binance {interval} candle timestamps are invalid")
         parsed.append({"open_time": float(open_time), "close": close, "close_time": float(close_time)})
@@ -312,7 +314,7 @@ def classify(snapshot: dict[str, Any]) -> dict[str, str]:
     spread_wide = _setting("GOW_SPREAD_WIDE_PCT", 2.0)
     spread_narrow = _setting("GOW_SPREAD_NARROW_PCT", 1.0)
     premium_limit = _setting("GOW_PREMIUM_WARNING_PCT", 5.0)
-    if reclaim <= breakdown or spread_wide <= spread_narrow:
+    if reclaim <= breakdown or spread_wide <= spread_narrow or premium_limit <= 0:
         raise MarketDataError("Alert thresholds are invalid")
 
     close = snapshot["four_hour_close_usd"]
