@@ -487,14 +487,14 @@ def _run_scan(args: argparse.Namespace) -> int:
         reason = str(exc)
         logging.error("GOW scan could not complete: %s", reason)
         if not args.dry_run and notifier.enabled() and state.get("last_error") != reason:
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\\n{reason}\\nNo order was placed."):
+            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\n{reason}\nNo order was placed."):
                 state["last_error"] = reason
                 _save_state(state)
         return 1
     except Exception:
         logging.exception("GOW scan could not complete because of an unexpected internal error")
         if not args.dry_run and notifier.enabled() and state.get("last_error") != "unexpected_internal_error":
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\\nUnexpected internal error. Check the local GOW log. No order was placed."):
+            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
                 state["last_error"] = "unexpected_internal_error"
                 _save_state(state)
         return 1
@@ -515,7 +515,7 @@ def _run_scan(args: argparse.Namespace) -> int:
     if should_send:
         message = format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at")))
         if recovering:
-            message = "GOW data feed recovered.\\n" + message
+            message = "GOW data feed recovered.\n" + message
         if not notifier.send(message):
             logging.error("Telegram delivery failed; will retry on the next scheduled scan")
             return 1
