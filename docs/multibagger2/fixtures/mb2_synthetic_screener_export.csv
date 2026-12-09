@@ -1,2 +1,2 @@
-Company,NSE Code,BSE Code,Industry,Revenue FY2025 INR consolidated,Net Profit FY2025 INR consolidated,ROE FY2025 percent consolidated
-Synthetic Example Co.,DUMMY-NSE-001,DUMMY-BSE-001,Industrials,"1,250,000,000","148,000,000",17.6
+Issuer Name,NSE Symbol,BSE Scrip Code,Sector,Sales Growth % FY2025,Net Sales FY2024-25 (Rs. Cr.) Consolidated,PAT FY2024-25 (INR crore) Consolidated,ROE FY2024-25 (%) Consolidated,Custom Memo
+Synthetic Example Co.,DUMMY-NSE-001,DUMMY-BSE-001,Industrials,12.5,1,250,148,17.6,fixture-only
