@@ -152,7 +152,7 @@ def _one_hour_move(
     bar_end = latest_time + timedelta(hours=1)
     age_hours = max(0.0, (now - bar_end).total_seconds() / 3600)
     max_age = _FRESHNESS_HOURS.get(category, 18.0)
-    status = "active" if age_hours <= 1.5 else "closed" if age_hours <= max_age else "stale"
+    status = "stale" if age_hours > max_age else "closed" if age_hours > 1.5 or gap_hours > 2.25 else "active"
     return latest_price, ((latest_price / prior_price) - 1) * 100, bar_end, status
 
 
