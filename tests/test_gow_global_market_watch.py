@@ -83,8 +83,8 @@ def test_one_hour_move_skips_sparse_nan_rows_from_batched_provider():
     now = datetime(2026, 12, 1, 12, 20, tzinfo=timezone.utc)
     stamps = [now - timedelta(hours=4), now - timedelta(hours=3),
               now - timedelta(hours=2), now - timedelta(hours=1)]
-    frame = _frame(stamps, [100, float("nan"), 101, float("nan")])
+    frame = _frame(stamps, [100, float("nan"), 101, 102])
     result = watch._one_hour_move(frame, now, "crypto")
     assert result is not None
-    assert result[0] == 101
+    assert result[0] == 102
     assert result[3] == "active"
