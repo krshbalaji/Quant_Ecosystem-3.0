@@ -20,10 +20,21 @@ from typing import Optional, Tuple
 SOURCE_ID = "screener.in"
 
 _ROLE_ALIASES = {
-    "company": {"company", "companyname", "name"},
-    "nse_code": {"nsecode", "nsesymbol"},
-    "bse_code": {"bsecode", "bsesymbol"},
-    "industry": {"industry", "industryname"},
+    "company": {
+        "company", "companyname", "name", "issuer", "issuername",
+        "stockname", "securityname", "scripname",
+    },
+    "nse_code": {
+        "nsecode", "nsesymbol", "nseticker", "nsetradingcode",
+    },
+    "bse_code": {
+        "bsecode", "bsesymbol", "bseticker", "bsescrip",
+        "bsescripcode",
+    },
+    "industry": {
+        "industry", "industryname", "sector", "sectorname",
+        "businesssector",
+    },
 }
 
 
@@ -140,7 +151,16 @@ def read_screener_csv(
     if any(not header for header in normalized_headers):
         raise ValueError("Screener CSV contains an empty column name")
     if len(set(normalized_headers)) != len(normalized_headers):
-        raise ValueError("Screener CSV contains duplicate column names")
+        collisions = {
+            key: [header for header, normalized in zip(headers, normalized_headers) if normalized == key]
+            for key in set(normalized_headers)
+            if normalized_headers.count(key) > 1
+        }
+        raise ValueError(
+            "Screener CSV contains duplicate or normalization-colliding headers: "
+            f"{collisions}. Inspect the original headers with "
+            "discover_screener_columns before importing."
+        )
 
     roles = _resolve_columns(headers)
     ingested_timestamp = _utc_timestamp(
