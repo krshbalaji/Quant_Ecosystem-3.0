@@ -693,3 +693,47 @@ The following remain explicit decisions for the architecture review; this revisi
 ### 12. Phase 1 exit evidence
 
 Phase 1 is complete when the architecture owner approves the module ownership table, the opportunity/evidence/GOW/feedback contracts, signal-semantic rules, versioning/error/idempotency policy and the explicit treatment of the open decisions above. Only after that contract review should Phase 2 consolidation implementation be proposed as a separate, reviewable change set. This document change records the Phase 1 design baseline; it does not begin implementation.
+
+
+---
+
+## Revision 1.4 — Phase 2 Candidate Audit & Consolidation Scope
+
+**Revision date:** 2026-12-09  
+**Audit scope:** Existing conventional discovery and market-data candidates on the architecture branch, the approved QE3 source revision, and the recovered V1/V2 source branch.  
+**Outcome:** No current component meets the evidence and contract requirements for direct Phase 2 runtime consolidation. The audit below records a scoped change set; no runtime code was changed.
+
+### 1. Candidate source findings
+
+| Candidate | Source evidence | Phase 2 assessment |
+|---|---|---|
+| V1 historical CSVs | Present on `release/multibagger-source-stable`; nine data files, no V1 Python scoring source | Retain as historical evidence. Cannot merge or reproduce the original ranking implementation. |
+| V2 `data_loader.py` | Ten hardcoded NSE symbols; `promoter_holding=50`, `revenue_growth=15`, `profit_growth=15`, `capex_growth=20` are constants | Exclude from production research/scoring. It is not a verified fundamentals adapter. |
+| V2 `market_data.py` | yfinance data functions with fixed fallback values, including India VIX 17 and `UNKNOWN` sentiment | Retain as prototype reference only; it has no MB2 evidence/provenance contract. |
+| QE3 `alpha_scanner/universe_manager.py` | Hardcoded multi-asset symbol groups and seeded default liquidity/volatility scores | Do not use the seeded values as observed market data or as an MB2 issuer universe. |
+| QE3 `alpha_scanner/market_data_adapter.py` | Synthesizes missing high/low, volume and spread arrays; defaults depth score to 0.5; stamps local current time rather than carrying provider observation time | Not suitable as an MB2 evidence source. Any later technical reuse must pass through a strict source/freshness adapter that rejects synthetic fields. |
+| QE3 `alpha_scanner/signal_detector.py` and `opportunity_ranker.py` | RSI, MACD, VWAP, Bollinger, ATR, volume and trend signals; ranker defaults to 0.4 signal / 0.2 volatility / 0.2 liquidity / 0.2 trend weights | Technical/actionability signals only. They do not establish financial quality, growth, forward earnings or valuation. Keep separate from MB2 business-research scores. |
+| QE3 `alpha_scanner/scanner_core.py` publication hook | Derives `sharpe`, `profit_factor`, `max_dd`, `win_rate` and `expectancy` from scanner score/strength and assigns `sample_size=30` | These are synthetic heuristic metrics, not measured outcomes. Exclude them from MB2 evidence and validation inputs. |
+| QE3 `quant_ecosystem/market/market_data_engine.py` | Stub interface; `get_price()` returns `None` | No data capability to merge. |
+| QE3 `quant_ecosystem/market_data/market_data_engine.py` | yfinance candle download; returns an empty list on error, with no provenance, freshness or source-quality record | Prototype/reference only. Do not treat returned candles as validated MB2 evidence. |
+| QE3 `MarketDataRouter` and providers | Capability-based routing/failover exists on the approved QE3 source branch. FYERS and Groww do not advertise fundamentals; ViewTrade advertises fundamentals only for US/Global markets and requires an authenticated client. Routing tests use dummy providers. | Retain the router as a design reference. Current inspected providers/tests do not establish an NSE fundamentals source or its data quality. Do not copy the provider stack into MB2 yet. |
+
+The Alpha Scanner technical path is `UniverseManager → MarketDataAdapter → SignalDetector → OpportunityRanker`. Its outputs are trading-oriented candidate signals; its synthetic field defaults and scanner-generated outcome-like metrics fail the Phase 1 evidence rules. The provider router offers a useful capability-routing pattern, but its current provider coverage does not close MB2’s Indian fundamentals gap.
+
+### 2. Phase 2 dispositions
+
+- **Retain** V1 CSVs as immutable historical research inputs; keep the V1 score generator marked unrecovered.
+- **Exclude from active MB2 scoring** the V2 hardcoded fundamentals and unverified sample values.
+- **Do not merge** Alpha Scanner ranking or seeded universe data into the MB2 conventional or structural scores.
+- **Retain for later review** Alpha Scanner technical indicators only as optional market context, after provenance and staleness are available and all synthetic fallbacks are disabled at the MB2 boundary.
+- **Retain as an integration reference** the QE3 MarketDataRouter capability model; use only after an eligible NSE provider, data fields, licensing and provenance have been verified.
+- **Rebuild** fundamental acquisition and scoring if original V1 logic cannot be recovered. The rebuild must emit explicit missing/stale states and evidence references; it must not seed fabricated values or performance metrics.
+- **Keep portfolio allocation, discipline and arbitration outside this Phase 2 discovery change set.** They belong to later integration review and do not qualify an issuer as a multibagger opportunity.
+
+### 3. Change-set boundary and next prerequisite
+
+The Phase 2 candidate audit is complete. The runtime consolidation change set is intentionally empty because no inspected conventional/fundamental component passes the evidence gate. Adding wrappers around the current synthetic or placeholder paths would create an appearance of validation without supplying source-backed financial evidence.
+
+The next implementable Phase 2 change set is a source-backed MB2 fundamentals adapter and data-quality layer, with a separate optional technical-context adapter. Before writing it, select or provide an NSE fundamentals source and settle its usage/licensing constraints, historical depth, update cadence, issuer/instrument mapping and available reporting-period fields. The adapter can then be specified against `mb2.evidence-ref.v1` and `mb2.opportunity.v1`, preserving missing values as unavailable.
+
+No broker connections, market orders or LIVE execution are part of this audit or the next proposed Phase 2 scope.
