@@ -513,3 +513,35 @@ QE3 allocation, risk and arbitration machinery may inform integration design aft
 | D-009 | Phase 0 dispositions are proposed and evidence-bounded; Phase 1 requires explicit user approval after unresolved evidence is reviewed. | Pending approval |
 
 **Phase 1 remains closed.** No Phase 1 contract, schema or implementation work may begin until the user explicitly approves the Phase 0 consolidation record after reviewing the unresolved evidence. That approval must identify which source-recovery questions are resolved or accepted as unresolved, confirm the intended QE3 source revision, and ratify or revise the component dispositions. Record the approval and date in this document’s decision log before Phase 1 starts. Approval of this document does not authorize broker connectivity, order placement or LIVE execution.
+
+
+---
+
+## Revision 1.2 — Repository Source Evidence Addendum
+
+**Evidence date:** 2026-12-09  
+**Purpose:** Record repository evidence found while continuing Phase 0 source recovery. This addendum does not authorize Phase 1.
+
+### V1/V2 source location and verification
+
+The recovered V1/V2 files listed in Revision 1.1 are present under `ELITE MULTIBAGGER AUTO-MODULE (v1.0)/` on branch `release/multibagger-source-stable`, at commit `12fb9be94902abb9d57fcd138033e93aa03f636f`. The branch contains the nine listed V1 CSVs and five listed V2 files. The V1 directory contains no Python scoring or ranking source.
+
+The GitHub blob sizes for the V1 CSVs and V2 `sample_data.csv` are lower than the supplied Windows file lengths by exactly one byte for each LF line. This is consistent with CRLF-to-LF line-ending normalization. The V2 Python source sizes match the supplied listing (1,322 bytes and 2,143 bytes). This confirms repository locations and is consistent with the prior inventory, but it is not a byte-for-byte comparison against the original Windows files.
+
+Direct review of the V2 source at that branch confirms:
+
+- `data_loader.py` uses yfinance and a fixed ten-symbol NSE list. It assigns hardcoded `promoter_holding`, `revenue_growth`, `profit_growth` and `capex_growth` values (50, 15, 15 and 20 respectively) rather than sourced observations.
+- `market_data.py` uses yfinance for prices and market context. India VIX falls back to 17 when the feed is empty or errors; market sentiment is a five-day Nifty price-change proxy with ±1% thresholds and returns `UNKNOWN` on errors.
+- `sample_data.csv` has three rows and no source or observation metadata. Its provenance remains unresolved.
+
+### QE3 source revision candidate
+
+The QE3 files cited in Revision 1.1 are present on `release/qe3-v1-institutional` at commit `dc84f38c89054a67fa323ede89d063207922c2f9`. Source review at that commit confirms:
+
+- `MultibaggerProfile` exists and sets a minimum score threshold of 68; the file establishes a profile threshold, not a fundamental multibagger research engine.
+- `conviction_scaler.py` assigns the Multibagger profile a 20% scale factor and can recommend `BUY_MORE` or `HOLD`. `capital_allocator_v2.py` separately assigns a 25% default capital bucket.
+- The Multibagger overtrade guard is configured for two trades per day and a four-loss streak; the revenge guard locks the profile for 180 minutes after a stop loss.
+- The decision-arbitration test uses BTC signals for its scalp-versus-Multibagger case; this does not validate company fundamentals or valuation.
+- `signal_normalizer.py` maps `ACCUMULATE` to `BUY` in its side aliases and preserves the raw input mapping in metadata. The canonical side still becomes `BUY`, so recommendation/intent semantics require an explicit MB2 contract decision.
+
+The current MB2 architecture branch does not contain these QE3 modules. The source branch above is therefore a verified candidate for design review, not a user-confirmed source authority. D-009 remains pending: confirm this QE3 revision and ratify or revise the Phase 0 dispositions before Phase 1 work begins.
