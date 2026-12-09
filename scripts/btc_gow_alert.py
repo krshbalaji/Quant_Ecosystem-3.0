@@ -412,18 +412,20 @@ def _load_state() -> dict[str, Any]:
     for key in ("last_sent_at", "last_observed_at"):
         if state.get(key):
             try:
-                datetime.fromisoformat(state[key])
+                parsed_timestamp = datetime.fromisoformat(state[key])
             except ValueError as exc:
                 raise MarketDataError(f"GOW state {key} is not a valid timestamp") from exc
+            if parsed_timestamp.tzinfo is None:
+                raise MarketDataError(f"GOW state {key} must include a timezone")
     state["schema_version"] = 1
     return state
 
 
 def _save_state(state: dict[str, Any]) -> None:
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(state, sort_keys=True, allow_nan=False)
     temp_name = None
     try:
+        payload = json.dumps(state, sort_keys=True, allow_nan=False)
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=STATE_PATH.parent,
             prefix=STATE_PATH.name + ".", suffix=".tmp", delete=False,
@@ -486,7 +488,11 @@ def _configure_logging() -> None:
 
 
 def _run_scan(args: argparse.Namespace) -> int:
-    state = _load_state()
+    try:
+        state = _load_state()
+    except MarketDataError as exc:
+        logging.error("GOW state validation failed; state file preserved: %s", exc)
+        return 1
     notifier = TelegramAlertSender()
     if not args.dry_run and not notifier.enabled():
         logging.error("Telegram sender is not configured")
