@@ -74,6 +74,15 @@ def _clean_label(value: str) -> str:
     return " ".join(text.split())
 
 
+def _is_empty_value(value: str) -> bool:
+    text = unicodedata.normalize("NFKC", value).strip()
+    label = _clean_label(text)
+    return not text or label in {
+        "", "na", "n a", "nan", "null", "none", "not available",
+        "not reported", "not disclosed",
+    }
+
+
 def _numeric_payload(value: str) -> bool:
     text = value.strip()
     for symbol in ("₹", "$", "€", "£", "%"):
@@ -105,7 +114,7 @@ def _numeric_payload(value: str) -> bool:
 
 def _classify_cell(value: str) -> Tuple[str, Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]:
     raw = unicodedata.normalize("NFKC", value).strip()
-    if not raw:
+    if _is_empty_value(raw):
         return "EMPTY", (), (), ()
     upper = raw.upper()
     label = _clean_label(raw)
@@ -158,8 +167,6 @@ def _classify_cell(value: str) -> Tuple[str, Tuple[str, ...], Tuple[str, ...], T
             return "CURRENCY_AMOUNT", ("currency_amount",), tuple(currencies), tuple(scales)
         if scales:
             return "SCALED_AMOUNT", ("scaled_amount", "numeric_value"), (), tuple(scales)
-        if re.fullmatch(r"\d{6}", raw):
-            return "NUMERIC_IDENTIFIER", ("security_identifier", "numeric_identifier"), (), ()
         return "NUMERIC_VALUE", ("numeric_value",), (), ()
 
     for pattern in (
@@ -178,7 +185,7 @@ def _classify_cell(value: str) -> Tuple[str, Tuple[str, ...], Tuple[str, ...], T
 
 def profile_column_values(values: Iterable[object]) -> ColumnContentProfile:
     samples = ["" if value is None else str(value).strip() for value in values]
-    non_empty = [value for value in samples if value]
+    non_empty = [value for value in samples if not _is_empty_value(value)]
     if not non_empty:
         return ColumnContentProfile(
             sample_count=len(samples),
@@ -204,11 +211,7 @@ def profile_column_values(values: Iterable[object]) -> ColumnContentProfile:
 
     counts = Counter(kinds)
     dominant_kind, dominant_count = counts.most_common(1)[0]
-    shape = (
-        dominant_kind
-        if dominant_count / len(non_empty) >= 0.8
-        else "MIXED"
-    )
+    shape = dominant_kind if len(counts) == 1 else "MIXED"
     return ColumnContentProfile(
         sample_count=len(samples),
         non_empty_count=len(non_empty),
