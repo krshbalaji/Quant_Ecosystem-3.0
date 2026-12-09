@@ -1,0 +1,560 @@
+# QE3 — Unified Intelligence Organism
+## Architectural Vision, Collaboration Principles & Evolution Constitution
+
+**Document ID:** QE3-UIOC-001  
+**Version:** 1.1  
+**Status:** Foundational — Adopted Vision; Strategic Delivery Sequence Updated  
+**Established:** 9 December 2026  
+**Classification:** Core Architectural Reference  
+**Owner:** QE3 Project
+
+---
+
+# 1. Purpose of This Document
+
+This document establishes the overarching architectural philosophy, collaboration model, strategic direction and evolution principles of Quant Ecosystem 3.0 (QE3).
+
+It is intended to be a persistent reference for:
+
+- Future architecture and engineering decisions.
+- Integration of existing and emerging intelligence engines.
+- Development of new opportunity-discovery capabilities.
+- Strategy selection across markets and instruments.
+- Research, experimentation and validation.
+- Risk governance and production readiness.
+- Future revisions as new ideas and capabilities emerge.
+
+This is a living document. It must evolve alongside the ecosystem without losing its original architectural principles or silently changing previously approved decisions.
+
+# 2. Our Fundamental Vision
+
+## One Organism. Multiple Intelligences. Unlimited Opportunity Domains.
+
+QE3 is envisioned as a unified, coordinated intelligence organism rather than a collection of unrelated trading bots or competing analytical systems.
+
+Each specialised engine contributes its own intelligence, expertise, discovery capabilities and recommended methods.
+
+The engines complement one another, exchange useful information, independently validate findings and collectively improve the effectiveness of the entire organism.
+
+Our objective is not to specialise in one trading style, market or investment horizon.
+
+Our objective is to discover and evaluate opportunities wherever they exist and determine the most appropriate method of participating in them.
+
+**The opportunity determines the strategy — the strategy does not restrict the opportunity universe.**
+
+# 3. Opportunity-Agnostic Philosophy
+
+QE3 must not be restricted to a particular trading or investment methodology.
+
+The ecosystem should be capable of exploring opportunities across:
+
+- Scalping.
+- Intraday trading.
+- Swing trading.
+- Positional trading.
+- Long-term investing.
+- Futures and options.
+- Long and short strategies.
+- Event-driven opportunities.
+- Statistical and quantitative arbitrage.
+- Cross-market and global opportunities.
+- Structural business-growth opportunities.
+- Emerging sectors and thematic opportunities.
+- Other legitimate opportunities identified through research and experimentation.
+
+Not every instrument or market condition supports every strategy.
+
+Each opportunity must be evaluated for suitability, liquidity, execution feasibility, costs, risk and expected reward before a strategy is recommended.
+
+The ecosystem must remain open to discovering new methods rather than forcing opportunities into existing strategy templates.
+
+# 4. The Intelligence Organism
+
+QE3 acts as the coordinating ecosystem, while specialised engines retain their own responsibilities.
+
+## 4.1 Multibagger Intelligence Engine
+
+**Primary domain: Structural and fundamental opportunity intelligence.**
+
+Its responsibilities include:
+
+- Identifying businesses with structural growth potential.
+- Discovering emerging companies and sectors.
+- Evaluating fundamental and business quality.
+- Identifying growth drivers and competitive advantages.
+- Evaluating valuation and growth expectations.
+- Maintaining structural opportunity theses.
+- Monitoring changes in business fundamentals.
+- Identifying thesis deterioration and invalidation conditions.
+
+The Multibagger Engine must continue evolving as its own specialised intelligence system.
+
+New capabilities must strengthen its existing architecture rather than create duplicate or competing engines.
+
+## 4.2 GOW — Global Opportunity Watch
+
+**Primary domain: Global market intelligence and opportunity monitoring.**
+
+Its responsibilities include:
+
+- Monitoring relevant global markets.
+- Identifying market movements and emerging opportunities.
+- Monitoring cryptocurrency and relevant market instruments.
+- Evaluating price, volume, volatility and liquidity.
+- Analysing order-book information where reliable data is available.
+- Identifying market regimes and cross-market relationships.
+- Monitoring macroeconomic and event-driven developments.
+- Generating meaningful opportunity alerts.
+- Evaluating market timing and changing opportunity conditions.
+
+GOW must retain its own independent market intelligence.
+
+It should benefit from the Multibagger Engine without becoming dependent on it.
+
+GOW must continue functioning in its existing market-monitoring domains even when Multibagger intelligence is temporarily unavailable.
+
+## 4.3 Alpha and Strategy Engines
+
+**Primary domain: Quantitative discovery and strategy intelligence.**
+
+Responsibilities include:
+
+- Identifying statistical and technical edges.
+- Discovering and evaluating strategy opportunities.
+- Developing suitable entry and exit logic.
+- Evaluating strategy performance.
+- Performing historical and out-of-sample validation.
+- Evaluating transaction costs, slippage and execution constraints.
+- Supporting different trading horizons and market regimes.
+
+No strategy engine should assume that its methodology is universally appropriate.
+
+## 4.4 Risk Intelligence
+
+**Primary domain: Unified risk awareness and capital protection.**
+
+Responsibilities include:
+
+- Opportunity-level risk assessment.
+- Portfolio exposure management.
+- Correlation and concentration analysis.
+- Drawdown and capital protection.
+- Liquidity and execution risk.
+- Market-regime risk.
+- Strategy-specific risk constraints.
+- Monitoring and enforcing approved governance limits.
+
+Risk governance applies regardless of which engine discovers an opportunity.
+
+## 4.5 Research Memory and Institutional Knowledge
+
+**Primary domain: Retention and reuse of validated intelligence.**
+
+Responsibilities include:
+
+- Preserving research findings.
+- Recording opportunity histories.
+- Maintaining strategy knowledge.
+- Tracking successful and unsuccessful hypotheses.
+- Recording invalidated theses.
+- Capturing lessons from actual outcomes.
+- Making validated findings accessible to relevant engines.
+
+Knowledge sharing must improve the organism without creating unnecessary coupling between specialised engines.
+
+# 5. Complementary Intelligence and Collaboration
+
+The engines are not competitors.
+
+They are specialised contributors to the same intelligence ecosystem.
+
+Their collaboration must be bidirectional.
+
+### Example A: Multibagger to GOW
+
+1. Multibagger discovers a structurally attractive company.
+2. GOW receives its validated structural intelligence.
+3. GOW independently examines current market conditions.
+4. Market timing, liquidity, momentum and volatility are evaluated.
+5. Suitable trading and investment approaches are considered.
+6. GOW produces an opportunity assessment and monitoring alerts.
+
+### Example B: GOW to Multibagger
+
+1. GOW discovers unusual market activity, sector strength or an emerging theme.
+2. The finding is shared with Multibagger.
+3. Multibagger investigates the underlying companies and structural drivers.
+4. Fundamental and business-quality research is conducted.
+5. New structural opportunities are added to the relevant research pipeline.
+
+### Example C: Collaboration with Alpha and Strategy Engines
+
+1. An engine discovers an opportunity.
+2. Other relevant engines independently examine the evidence.
+3. Suitable strategies are evaluated.
+4. The risk engine assesses feasibility.
+5. The organism retains the resulting evidence and decision history.
+
+Collaboration should strengthen discovery and decision quality, not force agreement between engines.
+
+# 6. Opportunity-to-Strategy Matching
+
+An underlying asset can present multiple opportunities across different time horizons.
+
+For example, a company discovered by Multibagger might also present:
+
+- An intraday momentum opportunity.
+- A swing-trading pullback.
+- A positional sector-leadership opportunity.
+- A long-term structural-growth opportunity.
+- A suitable options strategy.
+- A bearish opportunity if its business or market thesis deteriorates.
+
+These opportunities must be assessed independently.
+
+The organism should determine:
+
+1. What is the opportunity?
+2. Which engine or combination of engines provides relevant evidence?
+3. What is the market regime?
+4. Which instruments are suitable?
+5. Which strategies are appropriate?
+6. What is the expected reward relative to risk?
+7. What are the invalidation conditions?
+8. What capital and risk constraints apply?
+9. Should the opportunity be acted upon, monitored, deferred or rejected?
+
+An attractive structural thesis must not automatically imply an attractive immediate trading opportunity.
+
+Likewise, a short-term technical opportunity does not automatically imply long-term business quality.
+
+# 7. Independence, Collaboration and Evidence Standards
+
+The following architectural principles are mandatory.
+
+### 7.1 Specialisation without isolation
+
+Every engine retains its domain expertise while sharing relevant intelligence.
+
+### 7.2 No duplicate engines
+
+New capabilities should first be evaluated against existing components. Enhance and reuse existing capabilities wherever possible.
+
+### 7.3 Independent validation
+
+An engine must not blindly accept another engine's conclusions.
+
+It must be able to confirm, challenge, downgrade or reject incoming findings.
+
+### 7.4 Evidence-based confidence
+
+Multiple engines discovering the same opportunity must not automatically count as multiple independent confirmations.
+
+Correlated evidence must be identified to avoid overstating conviction.
+
+### 7.5 Common governance
+
+All engines operate within shared data-quality, security, audit and risk-governance requirements.
+
+### 7.6 Graceful degradation
+
+Failure or unavailability of one engine must not unnecessarily disable unrelated capabilities.
+
+### 7.7 Explainability
+
+Every material recommendation should preserve its evidence, reasoning, source, timestamp, engine identity and relevant version.
+
+# 8. Intelligence Exchange Architecture
+
+Future integration must use well-defined interfaces.
+
+The preferred model is a versioned intelligence exchange rather than direct dependency on another engine's internal implementation.
+
+An intelligence exchange record should support:
+
+- Unique opportunity identifier.
+- Asset and instrument identification.
+- Discovery engine.
+- Contributing engines.
+- Opportunity domain.
+- Structural thesis or market hypothesis.
+- Relevant evidence and data sources.
+- Observation timestamp.
+- Engine and model versions.
+- Recommended methods and horizons.
+- Confidence and uncertainty.
+- Risk and invalidation conditions.
+- Lifecycle status.
+- Subsequent outcome and feedback.
+
+Separate structural-growth assessments, market-opportunity assessments and strategy assessments must remain distinguishable.
+
+# 9. Strategic Delivery Roadmap — GOW, Multibagger 2.0, IED, MDC and MBL
+
+The adopted execution priority is to complete and deploy the existing GOW and Multibagger Intelligence Engine 2.0 work before beginning the broader IED-led assessment of MDC and the wider repository ecosystem.
+
+This sequence protects delivery focus, preserves existing engineering progress and avoids expanding the architecture before the two immediate intelligence engines are delivered.
+
+**Stage 1 — Complete and deploy GOW**
+
+Complete the existing Global Opportunity Watch implementation and its agreed monitoring capabilities. Validate market-data reliability, stale-data handling, alert quality, deduplication, notification delivery, recovery behaviour and operational scheduling.
+
+Deploy GOW into the permitted, validated operating environment. Preserve its independent market-intelligence capability and its current **Mode 3: Read-only analysis, monitoring and alerting** restriction. GOW must not place broker orders or autonomously execute trades.
+
+**Stage 2 — Complete and deploy Multibagger Intelligence Engine 2.0**
+
+Complete the enhancement of the existing Multibagger engine. Strengthen and reuse its current architecture rather than creating a parallel or competing engine.
+
+Validate the end-to-end universe, data sources, data quality, fundamental fields, scoring, rankings, false positives, missed opportunities, historical behaviour and failure handling. Deploy the validated engine into the permitted operating environment.
+
+**Stage 3 — Engage IED after both engine deliveries**
+
+Only after GOW and Multibagger 2.0 have been completed and deployed, engage IED for the broader assessment.
+
+The IED assessment should be evidence-led and initially read-only. Its scope includes:
+
+- Inspecting the relevant GitHub repositories and branches.
+- Comparing the PC and Windows laptop (LT) repository copies with GitHub.
+- Identifying commit divergence, modified tracked files, untracked work and potentially newer local deliverables.
+- Classifying authoritative, duplicate, stale, incomplete and experimental artifacts.
+- Mapping existing capabilities, dependencies, integration points and unfinished work.
+- Identifying genuine gaps, risks and the safest completion sequence.
+- Producing a traceable findings report and recommended actions before implementation or consolidation.
+
+No local or remote work is to be overwritten, discarded, silently promoted or consolidated during assessment. Preserve snapshots and provenance. Any write, commit, push, merge, branch change or destructive operation requires its own explicit authorization.
+
+**Stage 4 — Assess MDC as the standalone constitutional foundation**
+
+Following the IED repository assessment, examine Mayil Digital Civilization (MDC) as the standalone constitutional foundation for the wider ecosystem.
+
+Establish what is already implemented, what is only specified, what is incomplete and what requires validation. Confirm the relationship between MDC's constitutional foundation and its constituent organisms and shared services.
+
+MDC is the foundation; Mayil Builder is not the foundation and must not be treated as a prerequisite for completing GOW or Multibagger 2.0.
+
+**Stage 5 — Complete Mayil Builder after the MDC/IED assessment**
+
+Use the verified MDC baseline and IED findings to define the remaining Mayil Builder (MBL) work. Preserve and extend existing MBL capabilities, avoid duplicate modules, and distinguish implemented, tested, validated and merely documented capabilities.
+
+MBL is the universal construction engine. It builds approved capabilities and systems; it is not a mandatory runtime dependency for the organisms it builds.
+
+**Stage 6 — Use MBL to accelerate QE3 and other approved products**
+
+After MBL has been completed and validated against its acceptance criteria, use it to accelerate QE3 and other approved ecosystem projects. Reuse shared civilization-level capabilities through explicit contracts and adapters rather than duplicating them inside individual projects.
+
+**Stage 7 — Evolve cross-engine collaboration and QE3 integration**
+
+Once the immediate engines and the foundation work have passed their respective gates, continue versioned intelligence exchange and QE3 integration. Preserve GOW and Multibagger as independently useful specialist engines.
+
+Any integration must be evidence-based, independently validated and designed for graceful degradation. Collaboration must not create circular dependencies, duplicate engines or a single point of failure.
+
+### 9.1 Delivery acceptance gates
+
+A stage is not complete merely because code exists or a deployment command succeeds. Each delivery must retain evidence appropriate to its scope:
+
+1. Scope and acceptance criteria are documented.
+2. Required data sources and dependencies are identified.
+3. Functional and negative-path tests pass.
+4. Regression tests demonstrate that existing capabilities remain intact.
+5. Data quality, stale-data and failure-recovery behaviour are validated.
+6. Operational monitoring, logs and alerting are usable.
+7. Deployment and rollback procedures are documented and tested where applicable.
+8. Security, credentials and access boundaries are checked.
+9. Known limitations and deferred items are recorded.
+10. The release has a traceable version, test evidence and explicit acceptance.
+
+Deployment in a permitted local or cost-free environment does not authorize paid recurring cloud infrastructure. Any cloud production deployment remains subject to Section 11 and its separate expenditure gate.
+
+### 9.2 Source reconciliation and preservation rule
+
+GitHub remains the intended durable source of truth, but this does not mean that uncommitted or untracked work on the PC or LT can be ignored. Before selecting or consolidating an implementation, compare all relevant copies and preserve potentially newer work.
+
+The reconciliation record should identify repository, branch, commit, file path, status, provenance and disposition. Differences must be classified before any promotion or consolidation. Do not assume that similarly named folders or matching commit messages establish identical contents.
+
+### 9.3 Priority protection
+
+Until Stage 1 and Stage 2 are delivered, broader MDC and MBL expansion remains deferred unless a specific dependency is proven necessary to complete either engine. This protects the agreed delivery sequence and prevents architecture work from becoming a new bottleneck.
+
+# 10. GOW Experimental Operating Policy
+
+GOW is currently an experimental market-intelligence and opportunity-monitoring environment.
+
+Its purpose is to help us experiment, discover, evaluate and improve capabilities that may later strengthen QE3.
+
+Permitted experimental areas include:
+
+- Cryptocurrency monitoring.
+- Global market observation.
+- Order-book intelligence.
+- Market-regime detection.
+- Opportunity scoring.
+- Multi-timeframe analysis.
+- Event-driven monitoring.
+- Telegram alerting.
+- Data reliability and recovery.
+- Multibagger intelligence integration.
+
+GOW currently operates under **Mode 3: Read-only analysis, monitoring and alerting**.
+
+It must not place broker orders or autonomously execute trades.
+
+# 11. Strict Expenditure and Infrastructure Policy
+
+The adopted expenditure policy is:
+
+**No recurring cloud expenditure until live trading demonstrates consistent realized net profitability.**
+
+Recurring cloud infrastructure must be funded from realized net trading profits only.
+
+The following do not qualify as funding:
+
+- Backtest profits.
+- Paper-trading profits.
+- Unrealized gains.
+- Expected profits.
+- Opportunity alerts.
+- Hypothetical revenue.
+
+Trading capital and risk reserves take priority.
+
+### Current operating approach
+
+- Local development and testing.
+- Existing GitHub source management.
+- Cost-free research and experimentation wherever possible.
+- Local monitoring and alerting.
+- Preparation of cloud architecture without activating paid services.
+
+### Future cloud deployment gate
+
+Cloud production deployment requires:
+
+1. QE3 engineering readiness.
+2. Strategy validation.
+3. Paper-trading and shadow-operation evidence.
+4. Explicit authorization for live trading.
+5. Consistent realized net profitability.
+6. Adequate realized profits to fund infrastructure without compromising trading capital or risk reserves.
+7. Explicit cloud expenditure approval.
+
+A proposed measurable qualification threshold is three consecutive profitable live-trading calendar months and enough accumulated realized net profits to cover at least three months of projected infrastructure costs.
+
+This threshold remains a proposed operational acceptance criterion until formally ratified.
+
+# 12. Security, Operational and Development Governance
+
+The following constraints remain in force unless explicitly changed:
+
+- Preserve existing repository work and uncommitted files.
+- Do not commit, push, merge, rebase, reset, clean or switch branches without authorization.
+- Do not overwrite existing work or introduce duplicate architecture.
+- Do not connect to real brokers without explicit authorization.
+- Do not submit live orders or enable live execution without explicit authorization.
+- Maintain audit trails and operational monitoring.
+- Protect credentials and sensitive account information.
+- Separate development, testing, paper trading and production environments.
+
+GitHub should remain the durable source of truth for project code and documented architectural decisions.
+
+# 13. Performance and Effectiveness Measurement
+
+The organism must be evaluated on measurable improvement rather than the number of engines, signals or alerts.
+
+Important measures include:
+
+- Opportunity discovery coverage.
+- Discovery precision and false-positive rate.
+- Missed-opportunity rate.
+- Quality of structural theses.
+- Market-timing effectiveness.
+- Strategy suitability.
+- Risk-adjusted performance.
+- Drawdown and capital preservation.
+- Transaction costs and slippage.
+- Data freshness and reliability.
+- Alert usefulness.
+- Engine uptime and recovery.
+- Value contributed by cross-engine collaboration.
+
+Where possible, compare standalone engine performance with collaborative performance.
+
+The purpose is to establish whether collaboration produces genuine incremental value.
+
+# 14. Future Evolution Principles
+
+QE3 must remain extensible.
+
+New intelligence domains, strategies, markets, instruments and technologies may be incorporated as the ecosystem evolves.
+
+However, every proposed addition should be examined against these questions:
+
+1. Does this capability solve a genuine gap?
+2. Does an existing engine already provide it?
+3. Should an existing engine be enhanced instead?
+4. Does the capability belong to a specialised engine or shared infrastructure?
+5. What information should it exchange with other engines?
+6. How will it be independently validated?
+7. What risks, dependencies and costs does it introduce?
+8. How will its contribution to the overall organism be measured?
+
+New ideas should strengthen the organism, not simply increase architectural complexity.
+
+# 15. Living Document Maintenance Protocol
+
+This document must be maintained as an evolving architectural reference.
+
+Whenever a new idea, capability, principle or decision emerges:
+
+1. Identify the relevant existing section.
+2. Determine whether it is an addition, refinement, correction or architectural change.
+3. Check consistency with previously approved principles.
+4. Record the new idea and its rationale.
+5. Identify affected engines and interfaces.
+6. Record implementation status.
+7. Preserve previous decisions and revision history.
+8. Update the version and change log.
+
+### Decision classifications
+
+- **ADOPTED:** Explicitly agreed architectural principle or decision.
+- **PROPOSED:** Recommended but not yet formally accepted.
+- **EXPERIMENTAL:** Under evaluation.
+- **VALIDATED:** Supported by documented test or operational evidence.
+- **DEFERRED:** Intentionally postponed.
+- **SUPERSEDED:** Replaced by a newer decision, with historical rationale retained.
+
+New ideas must not silently become adopted architecture merely because they were discussed.
+
+### Update discipline
+
+The latest approved edition should be treated as the current reference.
+
+Earlier editions should remain available for historical comparison.
+
+A material change to the organism's fundamental philosophy should require explicit review rather than an ordinary incremental revision.
+
+# 16. Foundational Architectural Declaration
+
+QE3 is not being developed as a single-purpose trading bot.
+
+It is being developed as a coordinated intelligence organism capable of discovering, understanding, evaluating and responding to opportunities across markets, instruments, strategies and time horizons.
+
+Each specialised engine contributes its own intelligence.
+
+The engines complement one another, exchange knowledge, challenge evidence and improve the overall effectiveness of the ecosystem.
+
+The organism chooses the appropriate opportunity and method based on evidence, market conditions, suitability and risk.
+
+**One Organism. Multiple Intelligences. Unlimited Opportunity Domains.**
+
+**Experiment. Discover. Validate. Collaborate. Evolve.**
+
+---
+
+# 17. Revision History
+
+| Version | Date | Description | Status |
+|---|---|---|---|
+| 1.0 | 09-Dec-2026 | Established the unified intelligence organism vision, opportunity-agnostic philosophy, engine collaboration, GOW–Multibagger integration roadmap and strict expenditure policy. | Foundational — historical baseline |
+| 1.1 | 09-Dec-2026 | Corrected the delivery priority to GOW first and Multibagger 2.0 second; added post-delivery IED assessment, PC/LT/GitHub source reconciliation, MDC foundation assessment, deferred MBL completion, delivery gates and priority protection. | Adopted strategic sequence |
+
+**End of Version 1.1 — QE3 Unified Intelligence Organism Constitution**
