@@ -545,3 +545,151 @@ The QE3 files cited in Revision 1.1 are present on `release/qe3-v1-institutional
 - `signal_normalizer.py` maps `ACCUMULATE` to `BUY` in its side aliases and preserves the raw input mapping in metadata. The canonical side still becomes `BUY`, so recommendation/intent semantics require an explicit MB2 contract decision.
 
 The current MB2 architecture branch does not contain these QE3 modules. The source branch above is therefore a verified candidate for design review, not a user-confirmed source authority. D-009 remains pending: confirm this QE3 revision and ratify or revise the Phase 0 dispositions before Phase 1 work begins.
+
+
+---
+
+## Revision 1.3 — Phase 1 Architecture & Contract Specification
+
+**Revision date:** 2026-12-09  
+**Phase 1 status:** Architecture and interface baseline drafted; implementation has not started.  
+**Approval record:** On 2026-12-09, the user replied “proceed” to the D-009 approval question. This approves the Phase 0 basis recorded above: accept V1 scoring-source recovery as unresolved, use `release/qe3-v1-institutional` at `dc84f38c89054a67fa323ede89d063207922c2f9` as the QE3 source revision for design, and ratify the proposed Phase 0 component dispositions. D-009 is satisfied for Phase 1 architecture work.
+
+### 1. Phase 1 scope
+
+This revision defines logical ownership, versioned record shapes and exchange rules for MB2 and GOW. It formalizes the architecture baseline; it does not authorize a broker integration, trading action or LIVE execution.
+
+The contract is designed around issuer research and opportunity state. A market signal, trading side or normalized execution value does not replace the MB2 research recommendation or thesis lifecycle.
+
+### 2. Logical modules and ownership
+
+| Module | Owns | Does not own |
+|---|---|---|
+| Conventional Discovery | Candidate generation from financial quality, growth, valuation and technical context; path-specific features and score snapshot | Structural thesis facts, GOW timing or execution |
+| Structural Discovery | Industry change, bottleneck, value-chain shift, company capture thesis and structural score snapshot | Conventional score, instrument actionability or execution |
+| Company Identity | Canonical issuer identity and issuer-to-instrument mappings, including effective dates | Research conviction or market prices |
+| Evidence Registry | Source metadata, retrieved artifacts, claims, provenance and evidence version history | Thesis conclusions or source-independent truth |
+| Company Research & Valuation | Business dossier, counter-thesis, forward assumptions, valuation cases and sensitivities | Broker orders or GOW timing |
+| SSIE Specialist | Corporate-event discovery, classification, status and event evidence, as an internal MB2 capability | A separate top-level engine or unverified event confirmation |
+| Thesis Lifecycle | Thesis state, review timestamps, state-transition reasons and invalidation history | Rewriting prior evidence or ranking history |
+| Ranking & Validation | Separate conventional/structural rankings, score explanation, data-quality checks and promotion validation | A single opaque combined authority |
+| Persistence & Audit | Durable, versioned records and observable write results | Silent success on failed writes |
+| MB2–GOW Adapter | Contract validation, serialization, idempotent publication and explicit rejection/degraded status | Shared mutable state, research decisions or trade execution |
+
+Module ownership is exclusive for canonical records. Other modules refer to records by stable identifiers and append versioned observations; they do not edit another module’s owned state.
+
+### 3. Shared contract rules
+
+- Every payload identifies its schema and producer version. Timestamps use RFC 3339 UTC; financial values carry currency, unit, reporting period and consolidation basis where applicable.
+- Issuer identity is carried separately from listing identity. A ticker is not a stable company identifier.
+- Evidence references identify their source and temporal provenance. A missing, stale, conflicting or unverified value stays explicitly marked; it is never replaced by a fabricated value or silent zero.
+- Conventional and structural scores remain separate. A score includes its scale identifier and method/configuration version; values from different scales or versions are not compared as if equivalent.
+- Thesis records and published snapshots are immutable by revision. A correction or state change creates a new revision with a reason and a link to the superseded revision.
+- MB2’s research lifecycle/recommendation and GOW’s market assessment are separate fields owned by separate engines. Neither engine overwrites the other’s record.
+
+### 4. MB2 opportunity snapshot — `mb2.opportunity.v1`
+
+This is the versioned MB2-to-GOW research payload. It is a research record, not an order or execution instruction.
+
+| Field | Type / requirement | Meaning and validation |
+|---|---|---|
+| `schema_version` | String; required, fixed to `mb2.opportunity.v1` | Contract identity; unknown major versions are rejected. |
+| `opportunity_id` | Stable string; required | MB2 opportunity identity, unchanged across revisions. |
+| `revision` | Positive integer; required | Monotonically increases for a material record change. |
+| `supersedes_revision` | Positive integer or null | Prior revision replaced by this snapshot. |
+| `company_id` | Canonical string; required | Issuer identity from Company Identity; not inferred from ticker alone. |
+| `instruments` | Non-empty array; required | Each item contains symbol, exchange and asset type, with effective mapping dates where known. |
+| `discovery_paths` | Non-empty array of `CONVENTIONAL`, `STRUCTURAL`; required | Preserves which independent discovery path qualified the opportunity. |
+| `research_state` | Lifecycle enum; required | Uses the lifecycle in §6. |
+| `research_recommendation` | `BUY`, `ACCUMULATE`, `WATCH`, `AVOID` or null; required | MB2 research stance. Null means no stance has been assigned; it must not be inferred from a score. |
+| `thesis_summary` | String; required for `RESEARCHED`, `WATCHLIST` or `ACTIVE_THESIS` | Concise business thesis, not a price-timing instruction. |
+| `scores` | Object; required | Separate conventional, structural and research-conviction entries. Each populated entry carries value, scale ID, method version and calculation timestamp; absent paths are null. |
+| `evidence_refs` | Array of stable evidence IDs; required | At least one verified evidence reference is required before `WATCHLIST` or `ACTIVE_THESIS` publication. |
+| `valuation_context` | Object or null | Method, currency, range, as-of date, assumptions and evidence references. Null means not yet assessed. |
+| `catalysts`, `risks`, `invalidation_conditions` | Arrays; required, may be empty | Separate potential/confirmed event status and explicit thesis failure conditions. |
+| `data_quality` | Object; required | Coverage state, stale/missing field list and conflicts. Must not label incomplete inputs as complete. |
+| `data_as_of` | Timestamp; required | Latest underlying observation time represented by the snapshot. |
+| `created_at`, `updated_at` | Timestamps; required | Record lifecycle timestamps. |
+| `engine_version`, `configuration_version` | Strings; required | Reproducibility identifiers for the producing MB2 build and configuration. |
+| `change_reason` | String; required after revision 1 | Explains state, thesis, evidence, score or mapping changes. |
+
+The score scale, weight calibration and promotion thresholds are not fixed here. A score is interpretable only with its scale and method/configuration version. The canonical CUO expansion remains open and is not added as a contract field until its established meaning is confirmed.
+
+### 5. Evidence reference — `mb2.evidence-ref.v1`
+
+An evidence reference points to an immutable evidence record; it does not embed a mutable copy of a source document in every opportunity snapshot.
+
+Required attributes:
+
+- `evidence_id`, `company_id` or affected entity IDs, and a concise claim.
+- `claim_kind`: `REPORTED_FACT`, `MANAGEMENT_GUIDANCE`, `ANALYST_ESTIMATE`, `ENGINE_ESTIMATE`, `ASSUMPTION` or `UNVERIFIED`.
+- Source identity/type and available citation or artifact locator.
+- Publication time, retrieval time, effective time and reporting period as applicable.
+- Value, currency/unit and consolidation basis for structured financial claims.
+- Verification/conflict status and provenance/version metadata.
+
+An estimate, assumption or inference must not be represented as a reported fact. Conflicting evidence remains separately addressable and linked to the affected claim.
+
+### 6. Lifecycle and promotion
+
+Use the existing proposed lifecycle:
+
+`DISCOVERED → SCREENED → RESEARCH_PENDING → RESEARCHED → WATCHLIST → ACTIVE_THESIS → INVALIDATED / REALIZED / ARCHIVED`
+
+Transitions are append-only events with `from_state`, `to_state`, timestamp, actor/module, reason and evidence references. A ranking change alone cannot rewrite lifecycle history. Promotion to `WATCHLIST` or `ACTIVE_THESIS` requires verified evidence references, issuer/instrument mapping, a data-quality result and a recorded review. `INVALIDATED`, `REALIZED` and `ARCHIVED` are terminal for that thesis revision; reopening requires a new revision and explicit reason.
+
+### 7. GOW market assessment — `gow.market-assessment.v1`
+
+GOW owns this separate response. It assesses market conditions for a referenced MB2 opportunity without changing the MB2 thesis.
+
+Required attributes:
+
+- `schema_version`, `assessment_id`, `opportunity_id`, `company_id`, and the instrument mapping assessed.
+- `assessed_at`, `market_data_as_of`, `gow_engine_version` and configuration version.
+- `assessment_state`: `ASSESSED`, `NOT_ACTIONABLE`, `DEGRADED`, `STALE` or `REJECTED`.
+- Market regime, timing state, liquidity and volatility observations, each with units/as-of time and source/evidence references.
+- Instrument-level constraints and explicit missing/stale inputs.
+
+An unavailable GOW assessment is represented as unavailable/degraded; it does not block MB2 research. A GOW assessment cannot alter MB2’s `research_state`, `research_recommendation`, thesis, evidence or valuation.
+
+### 8. Signal semantics and lossless normalization
+
+Where a signal-like input is exchanged, preserve these independent values:
+
+| Field | Allowed meaning |
+|---|---|
+| `action` | Directional action: `BUY`, `SELL`, `HOLD`, or null |
+| `recommendation` | Research stance: `BUY`, `ACCUMULATE`, `WATCH`, `AVOID`, or null |
+| `intent` | Position intent: `ENTRY`, `ADD`, `EXIT`, `REDUCE`, or null |
+
+The original source value, raw payload reference, mapping rule and normalizer version are retained. `ACCUMULATE` must remain `recommendation=ACCUMULATE`; it does not imply `action=BUY` or `intent=ADD` unless the source explicitly supplies those meanings or a separately approved rule establishes them. If a downstream compatibility layer maps it to `BUY`, that derived value is marked as a compatibility mapping and cannot replace the canonical values.
+
+### 9. MB2–GOW exchange and failure behavior
+
+- Phase 1 defines a shadow/read-only exchange. MB2 publishes versioned research snapshots; GOW returns separately versioned market assessments. No broker order, execution route or LIVE control is part of either payload.
+- Publish only records with valid schema, stable issuer/instrument mapping, a supported lifecycle state and required evidence. Other records remain in MB2 with an explicit rejection reason.
+- The idempotency key is the tuple `(producer, schema_version, opportunity_id, revision)`. Repeating the same key and content is a no-op; the same key with different content is a conflict and is rejected.
+- Unknown major schema versions, missing required identity, invalid timestamps and invalid enums are rejected with a structured error containing code, field, retryability and record ID. A rejected record is never partially applied.
+- Stale or incomplete data may be stored as a degraded research snapshot, but cannot silently qualify for promotion. Provider outage, persistence failure and adapter failure have observable failure states.
+- Retries preserve the same idempotency key. Recovery/replay must not create duplicate opportunity revisions or overwrite newer GOW assessments.
+- No shared mutable objects or database writes across engine boundaries. Exchange occurs through the adapter and versioned records only.
+
+### 10. Feedback record — `gow.feedback.v1`
+
+GOW may return a versioned observation linked to `opportunity_id` and `assessment_id`: observation time, market/outcome facts, evidence references, source/configuration version and an explicit feedback type. Feedback is appended to MB2’s monitoring history; it cannot directly promote or invalidate a thesis without MB2 validation and an auditable transition. No order or broker result is implied.
+
+### 11. Open Phase 1 design decisions
+
+The following remain explicit decisions for the architecture review; this revision does not fabricate them:
+
+1. Canonical company/instrument identifier formats and corporate-action alias policy.
+2. Score scales, numerical weights, missing-data penalties and promotion thresholds.
+3. Maximum evidence/data staleness by source and field.
+4. Final SSIE event taxonomy and canonical CUO definition.
+5. Valuation range units/currency and permitted scenario representation.
+6. Supported schema negotiation and retention/replay windows.
+7. Required review actor/approval roles for lifecycle transitions and manual overrides.
+
+### 12. Phase 1 exit evidence
+
+Phase 1 is complete when the architecture owner approves the module ownership table, the opportunity/evidence/GOW/feedback contracts, signal-semantic rules, versioning/error/idempotency policy and the explicit treatment of the open decisions above. Only after that contract review should Phase 2 consolidation implementation be proposed as a separate, reviewable change set. This document change records the Phase 1 design baseline; it does not begin implementation.
