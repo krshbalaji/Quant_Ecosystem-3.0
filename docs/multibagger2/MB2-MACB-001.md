@@ -392,3 +392,124 @@ This is a work register, not a claim that every item has been fully inspected in
 | D-008 | Numerical ranking weights, final schemas and CUO expansion require source-backed confirmation | Open |
 
 **Document control:** This blueprint establishes the MB2 foundation scope. Changes to engine boundaries, responsibilities, ranking authority, GOW integration or LIVE/execution boundaries require an explicit decision-log update.
+
+
+---
+
+## Revision 1.1 — Phase 0 Recovery, Inventory & Consolidation Assessment
+
+**Revision date:** 2026-12-09  
+**Phase 0 status:** Supplied V1/V2 inventory recorded; original V1 scoring-source recovery unresolved; consolidation decisions proposed. Phase 1 is not authorized by this revision.  
+**Evidence basis:** Exact V1/V2 file names and sizes below come from the recovered-directory listing in the referenced Multibagger Architecture Blueprint conversation. QE3 findings summarize the source review recorded there. The QE3 paths cited in that review are absent from the current `docs/mb2-master-architecture` branch tree, so those findings are recorded as prior-review evidence and must be revalidated against the intended QE3 checkout before reuse.
+
+### 1. Phase 0 inventory
+
+#### V1 — `multibagger_engine`
+
+The recovered V1 directory contains nine CSV files and no Python source files.
+
+| Exact relative path | Bytes | Phase 0 disposition |
+|---|---:|---|
+| `multibagger_engine\data_files\history.csv` | 7,568 | Retain unchanged as historical signal records; inspect schema, dates and provenance before analysis. |
+| `multibagger_engine\data_files\input_stocks.csv` | 505 | Research only; source and reporting periods are not established. |
+| `multibagger_engine\data_files\input_stocks1.csv` | 102 | Retain separately as historical US input data; do not combine with NSE inputs without confirming meaning and mapping. |
+| `multibagger_engine\data_files\nse_results.csv` | 514 | Retain for research; signal-generation and ranking logic are unavailable and must be reconstructed only from verified evidence. |
+| `multibagger_engine\data_files\nse_universe.csv` | 4,502 | Retain as a historical NSE universe reference, reported in the prior review as approximately 500 stocks; verify membership date and exchange identifiers. |
+| `multibagger_engine\data_files\output_results.csv` | 2 | Retire from active use because the recovered file has no usable result records; preserve the file unchanged in the archive. |
+| `multibagger_engine\data_files\pnl.csv` | 198 | Retain as historical data; validate its calculation, period, currency and relationship to trades before using it. |
+| `multibagger_engine\data_files\portfolio.csv` | 211 | Retain separately as a historical US portfolio record; validate dates, symbols and provenance. |
+| `multibagger_engine\data_files\screening_summary.csv` | 129 | Research and reconcile against the underlying inputs and result files; preserve any inconsistencies for investigation. |
+
+#### V2 — `multibagger_engine_v2`
+
+The recovered V2 directory contains five files. Only two are Python implementation files.
+
+| Exact relative path | Bytes | Phase 0 disposition |
+|---|---:|---|
+| `multibagger_engine_v2\.gitignore` | 171 | Reference only; merge individual required ignore patterns only after review. |
+| `multibagger_engine_v2\data\__init__.py` | 0 | No implementation value in the recovered file; retain in the archive and do not treat as engine capability. |
+| `multibagger_engine_v2\data\data_loader.py` | 1,322 | Repair/validate candidate; inspect providers, fields, periods, provenance, errors and fallback behavior before any reuse. |
+| `multibagger_engine_v2\data\market_data.py` | 2,143 | Repair/validate candidate; inspect source, freshness, units, adjustment handling and failure behavior before any reuse. |
+| `multibagger_engine_v2\data\sample_data.csv` | 285 | Research only; provenance is unverified, so exclude from production research, scoring and performance claims until validated. |
+
+### 2. Source-recovery limits
+
+- V1 establishes the existence of historical data assets, including a reported approximately 500-stock NSE universe and screening outputs. The recovered V1 directory contains no Python source for candidate generation, scoring, ranking, thresholds or BUY/ACCUMULATE decisions.
+- V1 CSV outputs cannot, by themselves, establish or reproduce the logic that generated them. The available listing does not establish their complete schemas, row coverage, source lineage, reporting periods, or the exact V1 code revision that produced them.
+- V2 is a small data-layer prototype, not evidence of a complete discovery engine. The prior review identified hardcoded fundamental placeholders, a limited ten-stock universe and fallback market assumptions. These behaviors require source revalidation before reuse.
+- V2’s sample data is unverified. Neither its presence nor its file size establishes accuracy, coverage or fitness for backtesting.
+- Therefore, the recovered V1/V2 material does not establish a complete, reproducible fundamental multibagger engine. Do not describe the original scoring system as recovered unless its source, version and reproducible outputs are produced.
+
+### 3. QE3 Multibagger findings and reuse boundary
+
+The referenced source review reported a QE3 Multibagger profile and supporting portfolio/risk machinery, while finding no demonstrated fundamental stock-discovery, growth-screening, business-quality or valuation engine. The reported files were:
+
+- `quant_ecosystem/profiles/multibagger_profile.py`, `quant_ecosystem/profiles/profile_registry.py` and `quant_ecosystem/contracts/profile_types.py`: profile identity, registration and recognized profile type.
+- `quant_ecosystem/portfolio/conviction_scaler.py`: profile-specific conviction allocation; the review observed `recommend_action()` returning `BUY_MORE` or `HOLD`, which is portfolio management rather than company discovery.
+- `quant_ecosystem/risk/capital_allocator_v2.py`: a reported default 25% Multibagger capital bucket. Treat the percentage as an existing configuration, not a validated recommendation. Audit non-negative weights, total allocation, reserve bounds and finite capital inputs before reuse; the prior review identified these as audit candidates, not confirmed runtime defects.
+- `quant_ecosystem/discipline/overtrade_guard.py` and `quant_ecosystem/discipline/revenge_guard.py`: reported controls of two trades per day, a four-loss streak limit and a 180-minute post-loss lock. These are generic discipline mechanisms, not research evidence.
+- `quant_ecosystem/decision/arbitration_engine.py` and `quant_ecosystem/tests/test_decision_arbitration.py`: arbitration between strategy signals. The reviewed BTC scalp-versus-Multibagger test used synthetic BTC signals and does not validate fundamental stock screening, revenue/profit growth, ROCE, cash-flow quality, competitive position, forward earnings or valuation.
+
+**Path and evidence qualification:** None of the QE3 paths listed above, including `quant_ecosystem/adapters/signal_normalizer.py` below, were found in the current architecture branch tree at the Phase 0 inspection point. The findings remain useful integration leads from the referenced source review, but source location, commit, callers, tests and current behavior must be confirmed in the intended QE3 checkout before a reuse decision becomes final. They are not evidence that these components exist on this branch.
+
+#### Signal-normalization concern
+
+The referenced review found `"ACCUMULATE": "BUY"` in `quant_ecosystem/adapters/signal_normalizer.py`. It reported that raw payload metadata is retained while canonical `SignalIntent.side` becomes `BUY`. This may erase the distinction between adding to an existing thesis and opening a new position downstream. The behavior and call sites still require verification in the intended checkout.
+
+MB2 records should preserve three distinct concepts:
+
+- `action`: BUY, SELL or HOLD.
+- `recommendation`: BUY, ACCUMULATE, WATCH or AVOID.
+- `intent`: ENTRY, ADD, EXIT or REDUCE.
+
+If an execution-facing adapter requires a compatibility mapping, retain the original recommendation, intent and provenance in the canonical record and apply the mapping only at that boundary.
+
+### 4. Component-level consolidation decisions
+
+These are Phase 0 dispositions, not implementation authorization. “Retire” means retire from active use after dependency checks; it does not authorize deleting or rewriting archived files.
+
+| Component | Decision | Conditions / evidence boundary |
+|---|---|---|
+| V1 NSE universe and historical CSVs | **Retain** as read-only historical references | Validate dates, schemas, source, coverage, entity mapping and geography before analytical use. |
+| V1 screening outputs and history | **Retain** for research | Recover the generating source or document a separately validated reconstruction; do not infer scoring rules from output rows alone. |
+| V1 fundamental scoring and ranking | **Rebuild** from verified inputs if source recovery fails | First search identified archives/repositories and record the recovery result; preserve independent scores and provenance. |
+| V1 `output_results.csv` | **Retire** from active pipeline use | The 2-byte recovered file has no usable result records; preserve it unchanged. |
+| V2 `data_loader.py` and `market_data.py` | **Repair** and validate as candidates; rebuild only where verified contracts require it | Resolve placeholders, universe limits, fallback assumptions, provider behavior and data-quality handling first. |
+| V2 `sample_data.csv` | **Research** only | Require provenance, dates, units and independent validation before any use in analysis or tests. |
+| V2 `.gitignore` | **Merge** only reviewed, still-relevant patterns | Do not replace the repository ignore policy wholesale. |
+| QE3 profile, registry and profile type | **Retain** as integration references | Reconfirm paths and behavior in the intended checkout; profile identity does not establish discovery capability. |
+| QE3 conviction scaler | **Retain** as an integration reference | Validate inputs, outputs and ownership; do not use it as a research score. |
+| QE3 capital allocator | **Repair** and validate before selective reuse | Recheck constraints and risk semantics; independently justify any allocation percentage. |
+| QE3 overtrade/revenge guards | **Retain** selectively as generic discipline references | Confirm parameters, persistence and callers; they do not replace company-risk research. |
+| QE3 arbitration | **Merge** only if it supplies a needed generic decision boundary | Confirm contracts and consumers; do not treat strategy arbitration as fundamental discovery. |
+| QE3 signal normalizer | **Repair** to preserve recommendation and intent semantics | Audit downstream use; any compatibility mapping must preserve the original meaning and provenance. |
+| Technical screening across V1/QE3 | **Merge** only after caller, overlap and test mapping | Keep technical context separate from business quality and thesis conviction. |
+| Market-data acquisition across V2/QE3 | **Merge** behind validated adapters where overlap is confirmed | Establish provider coverage, licensing, freshness, units, corporate-action handling and outage behavior. |
+| Forward earnings and valuation | **Rebuild** as MB2 research capabilities | No recovered implementation is established by the current evidence. Use explicit assumptions and sensitivity. |
+| Structural-growth discovery and bottleneck research | **Rebuild** as independent MB2 capabilities | No existing implementation is established by the current evidence. Preserve separate structural evidence and ranking. |
+| SSIE corporate-event intelligence | **Research** source/specification, then integrate internally if confirmed | Locate the canonical SSIE implementation/spec and owner before creating or merging modules. |
+
+QE3 allocation, risk and arbitration machinery may inform integration design after source verification. None substitutes for MB2’s company research, structural thesis, forward-earnings or valuation capabilities.
+
+### 5. Unresolved evidence required to close Phase 0
+
+1. Locate the original V1 source repository, archive or commit; record version, dependencies, configuration, data-provider behavior and the actual scoring, ranking and decision rules. If unavailable, document the search scope and the decision to reconstruct.
+2. Inspect each CSV’s headers, row counts, date coverage, units, source and entity identifiers. Reconcile `input_stocks.csv` versus `input_stocks1.csv`, explain the US/NSE separation, validate `pnl.csv` calculations and resolve `screening_summary.csv` inconsistencies.
+3. Identify the exact V1 universe date and confirm whether “approximately 500 stocks” is a historical membership count or a maintained universe definition.
+4. Review the complete V2 source and dependency versions. Resolve the placeholder fundamentals, ten-stock limit, fallback assumptions, provider/rate-limit behavior, stale and missing values, corporate actions, units and error handling.
+5. Establish `sample_data.csv` provenance and determine whether it is synthetic, illustrative or observed data. Keep it out of performance evidence until resolved.
+6. Provide the intended QE3 checkout/branch/commit and the verified paths for the profile, allocator, discipline, arbitration, normalizer and tests. Trace their callers and data contracts; recheck the reported limits and normalization semantics there.
+7. Locate the authoritative SSIE specification/source and confirm the canonical meaning of CUO before fixing downstream schemas.
+8. Record data-source licensing/usage constraints, entity mapping, restatement handling and reproducible evidence needed for any reconstructed or merged capability.
+
+### 6. Phase 0 exit status and Phase 1 approval gate
+
+**Phase 0 status:** The supplied V1/V2 file inventory is recorded. QE3 reuse findings are preliminary integration leads. Original scoring-source recovery, source provenance, QE3 path verification and several data-quality questions remain unresolved. The dispositions above are proposed and evidence-bounded.
+
+**Decision-log addition:**
+
+| ID | Decision / position | Status |
+|---|---|---|
+| D-009 | Phase 0 dispositions are proposed and evidence-bounded; Phase 1 requires explicit user approval after unresolved evidence is reviewed. | Pending approval |
+
+**Phase 1 remains closed.** No Phase 1 contract, schema or implementation work may begin until the user explicitly approves the Phase 0 consolidation record after reviewing the unresolved evidence. That approval must identify which source-recovery questions are resolved or accepted as unresolved, confirm the intended QE3 source revision, and ratify or revise the component dispositions. Record the approval and date in this document’s decision log before Phase 1 starts. Approval of this document does not authorize broker connectivity, order placement or LIVE execution.
