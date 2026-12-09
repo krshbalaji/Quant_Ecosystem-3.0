@@ -130,6 +130,10 @@ def _one_hour_move(
         for stamp, raw_price in entries:
             price = float(raw_price)
             bar_start = _as_utc(stamp)
+            # Batched yfinance frames contain NaN rows where another symbol
+            # traded but this instrument did not; skip those sparse rows.
+            if math.isnan(price):
+                continue
             if not math.isfinite(price) or price <= 0:
                 return None
             points.append((bar_start, price))
