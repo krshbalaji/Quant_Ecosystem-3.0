@@ -146,13 +146,17 @@ def _one_hour_move(
     prior_time, prior_price = closed[-2]
     latest_time, latest_price = closed[-1]
     gap_hours = (latest_time - prior_time).total_seconds() / 3600
-    max_gap = 2.25 if category in {"crypto", "fx"} else 24.0
-    if gap_hours <= 0 or gap_hours > max_gap or prior_price <= 0:
+    if gap_hours <= 0 or prior_price <= 0:
+        return None
+    session_gap = gap_hours > 2.25
+    if not session_gap and abs(gap_hours - 1.0) > 0.05:
+        return None
+    if session_gap and (category in {"crypto", "fx"} or gap_hours > 24.0):
         return None
     bar_end = latest_time + timedelta(hours=1)
     age_hours = max(0.0, (now - bar_end).total_seconds() / 3600)
     max_age = _FRESHNESS_HOURS.get(category, 18.0)
-    status = "stale" if age_hours > max_age else "closed" if age_hours > 1.5 or gap_hours > 2.25 else "active"
+    status = "stale" if age_hours > max_age else "closed" if age_hours > 1.5 or session_gap else "active"
     return latest_price, ((latest_price / prior_price) - 1) * 100, bar_end, status
 
 
