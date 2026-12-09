@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
+import pytest
 
 from scripts import global_market_watch as watch
 
@@ -17,7 +18,7 @@ def test_one_hour_move_accepts_ordered_consecutive_active_bars():
     result = watch._one_hour_move(_frame(stamps, [100, 102]), now, "crypto")
     assert result is not None
     assert result[0] == 102
-    assert result[1] == 2
+    assert result[1] == pytest.approx(2.0)
     assert result[3] == "active"
 
 
