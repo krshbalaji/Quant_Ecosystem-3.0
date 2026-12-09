@@ -112,6 +112,7 @@ def read_screener_csv(
     *,
     ingested_at: Optional[datetime] = None,
     exported_at: Optional[datetime] = None,
+    source_id: str = SOURCE_ID,
 ) -> ScreenerCsvBatch:
     """Read a user-exported CSV without network access or metric inference.
 
@@ -119,6 +120,9 @@ def read_screener_csv(
     observation time. The function never substitutes file modification time
     or import time for that source timestamp.
     """
+
+    if not source_id.strip():
+        raise ValueError("source_id must not be empty")
 
     path = Path(csv_path)
     payload = path.read_bytes()
@@ -211,7 +215,7 @@ def read_screener_csv(
         raise ValueError("Screener CSV contains no company rows")
 
     return ScreenerCsvBatch(
-        source_id=SOURCE_ID,
+        source_id=source_id,
         source_file=path.name,
         source_sha256=file_hash,
         ingested_at=ingested_timestamp,
