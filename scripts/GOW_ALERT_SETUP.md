@@ -6,7 +6,17 @@ This is QE3's read-only interim market watch. It keeps the existing BTC GOW chec
 
 The watcher loads the repository `.env`. It accepts `TELEGRAM_BOT_TOKEN` or the legacy `TELEGRAM_TOKEN`, plus `TELEGRAM_CHAT_ID`. Copy `.env.example` to `.env` only when setting up a new checkout, then add credentials locally. Never commit `.env`. The world watch uses the existing `yfinance` requirement and needs no extra credentials. `GOW_SYMBOLS` can replace the default list with up to 50 comma-separated Yahoo Finance symbols; `GOW_ALERT_*_PCT` sets category thresholds.
 
-Install the repository dependencies with `python -m pip install -r requirements.txt`. Check data without sending a message with `python scripts/btc_gow_alert.py --dry-run`. Send a report immediately with `python scripts/btc_gow_alert.py --force`.
+Install the repository dependencies with `python -m pip install -r requirements.txt`. Check data without sending a message with `python scripts/btc_gow_alert.py --dry-run`. Dry-run does not require Telegram credentials and does not send a message or update the alert state. Send a report immediately with `python scripts/btc_gow_alert.py --force`.
+
+## B01 data-integrity and process safeguards
+
+- Binance BTC ticker prices must be finite and positive. BTC hourly and four-hour candles are checked for row shape, OHLC consistency, strict timestamp ordering, consecutive intervals, closed status, and freshness before a report is produced.
+- CoinSwitch order-book depth validates every bid/ask price and quantity. The BTC/INR book must be no more than two minutes old; the indicative premium is calculated only when BTC/INR and USDT/INR snapshots are within 60 seconds of one another. Otherwise the premium is explicitly unavailable.
+- World-watch bars are checked for timestamp ordering, duplicates, usable prices, and interval gaps. Symbols are classified as active, closed, stale, missing, invalid, or provider-unavailable. Only active bars can create threshold alerts; closed-session and stale observations remain informational.
+- A process lock prevents overlapping scheduled/manual scans from racing the same state file. State writes use a unique temporary file and atomic replacement. Malformed or unsupported state is reported and preserved for inspection rather than silently reset.
+- The existing `filelock` dependency is already present in `requirements.txt`; no duplicate dependency is required.
+
+Run the focused regression tests with `python -m pytest tests/test_gow_btc_alert.py tests/test_gow_global_market_watch.py -q`.
 
 ## Hourly schedule
 
