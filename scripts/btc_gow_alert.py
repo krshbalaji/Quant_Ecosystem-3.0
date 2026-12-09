@@ -106,7 +106,7 @@ def _latest_closed_candles(interval: str, limit: int = 6) -> list[dict[str, floa
         "/api/v3/klines",
         {"symbol": "BTCUSDT", "interval": interval, "limit": str(limit)},
     )
-    if not isinstance(rows, list) or len(rows) < 2:
+    if not isinstance(rows, list) or not rows:
         raise MarketDataError(f"Binance {interval} candles are missing")
     now_ms = int(time.time() * 1000)
     parsed: list[dict[str, float]] = []
@@ -130,6 +130,8 @@ def _latest_closed_candles(interval: str, limit: int = 6) -> list[dict[str, floa
         if close_time < open_time or close_time - open_time >= durations[interval]:
             raise MarketDataError(f"Binance {interval} candle timestamps are invalid")
         parsed.append({"open_time": float(open_time), "close": close, "close_time": float(close_time)})
+    if len(parsed) < 2:
+        raise MarketDataError(f"Binance {interval} candles are missing")
     for previous, current in zip(parsed, parsed[1:]):
         if current["open_time"] <= previous["open_time"]:
             raise MarketDataError(f"Binance {interval} candles are not strictly ordered")
