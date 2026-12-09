@@ -858,3 +858,29 @@ The observed headers support staging raw portfolio-position fields. Their destin
 
 **Disposition:** This header map is for a future portfolio snapshot staging adapter. It remains outside `mb2.evidence-ref.v1`, MB2 scoring and GOW publication. No workbook values were uploaded, no positions were changed and no broker route was invoked.
 
+
+---
+
+## Revision 1.9 — Synthetic CSV Mapping Demonstration
+
+**Revision date:** 2026-12-10  
+**Status:** Synthetic mapping example only. Its headers and values are invented and do not represent a real Screener.in export.
+
+The fixture `docs/multibagger2/fixtures/mb2_synthetic_screener_export.csv` exercises the existing raw CSV staging shape with one clearly synthetic company. The exact metric headers include period, unit and consolidation labels so the example mapping does not need to infer those attributes.
+
+| Exact synthetic CSV header | Candidate claim | Period | Unit / currency | Basis | Parser |
+| --- | --- | --- | --- | --- | --- |
+| `Revenue FY2025 INR consolidated` | Revenue for FY2025 | FY2025 | INR / INR | CONSOLIDATED | decimal |
+| `Net Profit FY2025 INR consolidated` | Net profit for FY2025 | FY2025 | INR / INR | CONSOLIDATED | decimal |
+| `ROE FY2025 percent consolidated` | Return on equity for FY2025 | FY2025 | percent / none | CONSOLIDATED | percentage |
+
+`Company`, `NSE Code` and `BSE Code` remain candidate identity fields. The name is a display label and the dummy exchange codes do not resolve to a canonical `company_id`. Industry remains a raw classification label.
+
+`quant_ecosystem/adapters/screener_evidence_mapper.py` accepts explicit exact-header `FieldMapping` definitions and produces `EvidenceCandidateBatch` objects. Each candidate carries the raw and parsed value, declared period/unit/currency/basis, source hash and row/header locator. Numeric grouping commas and dot decimals are parsed without changing scale; percentage values stay in percentage points.
+
+Candidate records use `claim_kind=UNVERIFIED`, have no `evidence_id` or canonical `company_id`, and set `evidence_reference_eligible=false` and `publishable=false`. Missing mapped cells are skipped with warnings; missing exact headers or malformed nonblank numeric values reject the mapping. These candidates cannot enter MB2 scores or GOW publication.
+
+The CSV reader accepts an explicit `source_id` override for synthetic fixtures. The normal source default remains `screener.in`; the fixture must be loaded with a synthetic source ID.
+
+**Next mapping step:** Replace the synthetic headers and mapping definitions with exact headers from a real Screener export, then verify units, period, standalone/consolidated basis and source citations. The synthetic fixture demonstrates contract mechanics only and does not establish source compatibility.
+
