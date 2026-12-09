@@ -163,3 +163,14 @@ def test_scan_lock_prevents_overlapping_runs(tmp_path, monkeypatch):
     lock = btc.FileLock(str(state_path) + ".lock")
     with lock:
         assert btc.main() == 2
+
+
+
+def test_scan_stops_and_preserves_malformed_state(tmp_path, monkeypatch):
+    state_path = tmp_path / "state.json"
+    state_path.write_text("{broken", encoding="utf-8")
+    monkeypatch.setattr(btc, "STATE_PATH", state_path)
+    monkeypatch.setattr(btc, "LOG_PATH", tmp_path / "gow.log")
+    monkeypatch.setattr(sys, "argv", ["btc_gow_alert.py", "--dry-run"])
+    assert btc.main() == 1
+    assert state_path.read_text(encoding="utf-8") == "{broken"
