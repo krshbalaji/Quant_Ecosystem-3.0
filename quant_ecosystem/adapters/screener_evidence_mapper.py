@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Optional, Sequence, Tuple
 
+from .column_content_intelligence import ColumnContentProfile, profile_column_values
 from .screener_csv_ingest import ScreenerCsvBatch
 
 
@@ -137,6 +138,8 @@ class ColumnDiscovery:
     promotion_status: str
     unresolved_metadata: Tuple[str, ...]
     reason: str
+    content_profile: Optional[ColumnContentProfile]
+    content_consistency: str
 
     def to_dict(self) -> dict:
         return {
@@ -157,6 +160,10 @@ class ColumnDiscovery:
             "promotion_status": self.promotion_status,
             "unresolved_metadata": list(self.unresolved_metadata),
             "reason": self.reason,
+            "content_profile": (
+                self.content_profile.to_dict() if self.content_profile else None
+            ),
+            "content_consistency": self.content_consistency,
         }
 
 
@@ -169,7 +176,15 @@ class ColumnDiscoveryReport:
         return {
             "header_count": self.header_count,
             "identified_count": sum(
-                column.decision == "IDENTIFIED" for column in self.columns
+                column.decision in {"IDENTIFIED", "IDENTIFIED_BY_CONTENT"}
+                for column in self.columns
+            ),
+            "content_type_only_count": sum(
+                column.decision == "CONTENT_TYPE_ONLY" for column in self.columns
+            ),
+            "content_conflict_count": sum(
+                column.content_consistency in {"CONTENT_CONFLICT", "MIXED_REVIEW"}
+                for column in self.columns
             ),
             "ambiguous_count": sum(
                 column.decision.startswith("AMBIGUOUS")
@@ -394,8 +409,94 @@ def _basis_from_header(header: str) -> Tuple[Optional[str], str]:
     return None, "MISSING"
 
 
+def _content_consistency(
+    canonical_field: Optional[str],
+    category: str,
+    unit: Optional[str],
+    currency: Optional[str],
+    profile: Optional[ColumnContentProfile],
+) -> str:
+    if profile is None:
+        return "NOT_ANALYZED"
+    shape = profile.content_shape
+    if shape == "EMPTY":
+        return "EMPTY_CONTENT"
+    if shape == "MIXED":
+        return "MIXED_REVIEW"
+
+    if category == "fundamental_metric":
+        percent_fields = {
+            "revenue_growth", "net_profit_growth", "return_on_equity",
+            "return_on_capital_employed", "net_profit_margin", "gross_margin",
+            "dividend_yield", "promoter_holding",
+        }
+        if canonical_field in percent_fields:
+            if shape == "PERCENTAGE_VALUE":
+                return "CORROBORATES"
+            if shape == "NUMERIC_VALUE" and unit == "percent":
+                return "CORROBORATES"
+            return "CONTENT_CONFLICT"
+        if canonical_field in _CURRENCY_REQUIRED_FIELDS:
+            if shape not in {"NUMERIC_VALUE", "CURRENCY_AMOUNT", "SCALED_AMOUNT"}:
+                return "CONTENT_CONFLICT"
+            if currency and profile.observed_currencies:
+                if any(value != currency for value in profile.observed_currencies):
+                    return "CONTENT_CONFLICT"
+            return "CORROBORATES"
+        if shape in {"NUMERIC_VALUE", "PERCENTAGE_VALUE", "CURRENCY_AMOUNT"}:
+            return "CORROBORATES"
+        return "CONTENT_CONFLICT"
+
+    expected = {
+        "company_name": {"TEXT_VALUE"},
+        "nse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "TEXT_VALUE"},
+        "bse_code": {"SECURITY_IDENTIFIER", "NUMERIC_IDENTIFIER", "TEXT_VALUE"},
+        "industry": {"TEXT_VALUE"},
+        "reporting_period": {"REPORTING_PERIOD"},
+        "consolidation_basis": {"CONSOLIDATION_BASIS"},
+        "metric_name": {"METRIC_NAME"},
+        "source_reference": {"TEXT_VALUE"},
+        "unit_or_currency": {"TEXT_VALUE", "CURRENCY_AMOUNT"},
+        "metric_value": {
+            "NUMERIC_VALUE", "PERCENTAGE_VALUE", "CURRENCY_AMOUNT", "SCALED_AMOUNT"
+        },
+    }
+    if canonical_field in expected:
+        return "CORROBORATES" if shape in expected[canonical_field] else "CONTENT_CONFLICT"
+    return "CONTENT_ONLY"
+
+
+def _content_only_classification(
+    profile: Optional[ColumnContentProfile],
+) -> Tuple[Optional[str], Tuple[str, ...], str, str]:
+    if profile is None or profile.content_shape == "EMPTY":
+        return None, (), "unknown", "UNMAPPED_VISIBLE"
+    content_roles = {
+        "REPORTING_PERIOD": ("reporting_period", "metadata", "IDENTIFIED_BY_CONTENT"),
+        "CONSOLIDATION_BASIS": ("consolidation_basis", "metadata", "IDENTIFIED_BY_CONTENT"),
+        "METRIC_NAME": ("metric_name", "metadata", "IDENTIFIED_BY_CONTENT"),
+        "SECURITY_IDENTIFIER": ("security_identifier", "identity", "IDENTIFIED_BY_CONTENT"),
+        "NUMERIC_IDENTIFIER": ("security_identifier", "identity", "IDENTIFIED_BY_CONTENT"),
+    }
+    if profile.content_shape in content_roles:
+        field, category, decision = content_roles[profile.content_shape]
+        candidates = tuple(
+            dict.fromkeys((field,) + profile.role_candidates)
+        )
+        return field, candidates, category, decision
+    return (
+        None,
+        profile.role_candidates,
+        "content_type",
+        "CONTENT_TYPE_ONLY",
+    )
+
+
 def _discover_one_header(
-    column_index: int, header: str, duplicate: bool = False
+    column_index: int,
+    header: str,
+    duplicate: bool = False,
+    content_profile: Optional[ColumnContentProfile] = None,
 ) -> ColumnDiscovery:
     header = str(header or "")
     all_tokens = _header_tokens(header)
@@ -405,6 +506,7 @@ def _discover_one_header(
         canonical, category, method, reason = identity
         decision = "IDENTIFIED"
         candidates = (canonical,)
+        suggestions = ()
     else:
         semantic = _semantic_tokens(header)
         canonical, candidates, category, method, reason = _classify_metric(semantic)
@@ -417,12 +519,31 @@ def _discover_one_header(
                 reason = "possible alias shown for review; no automatic assignment"
         else:
             suggestions = ()
-    if identity:
-        suggestions = ()
 
     period = _period_from_header(header)
     unit, currency, scale, unit_status = _unit_from_header(header)
     basis, basis_status = _basis_from_header(header)
+
+    if content_profile:
+        if not unit and content_profile.content_shape == "PERCENTAGE_VALUE":
+            unit, unit_status = "percent", "CONTENT_EXPLICIT"
+        elif content_profile.observed_currencies:
+            if len(content_profile.observed_currencies) == 1:
+                content_currency = content_profile.observed_currencies[0]
+                content_scale = (
+                    content_profile.observed_scales[0]
+                    if len(content_profile.observed_scales) == 1
+                    else None
+                )
+                if currency is None and unit_status in {"MISSING", "MISSING_CURRENCY"}:
+                    currency = content_currency
+                    scale = scale or content_scale
+                    unit = f"{currency} {scale}" if scale else currency
+                    unit_status = "CONTENT_EXPLICIT"
+                elif currency and currency != content_currency:
+                    unit_status = "AMBIGUOUS"
+            elif len(content_profile.observed_currencies) > 1:
+                unit_status = "AMBIGUOUS"
 
     unresolved = []
     if category == "fundamental_metric":
@@ -436,24 +557,71 @@ def _discover_one_header(
             unresolved.append("currency")
         if not basis:
             unresolved.append("consolidation_basis")
-        if basis_status == "AMBIGUOUS":
-            unresolved.append("consolidation_basis_conflict")
-        promotion = "MAPPING_CANDIDATE" if canonical and not unresolved else "NEEDS_METADATA"
+
+    content_consistency = _content_consistency(
+        canonical, category, unit, currency, content_profile
+    )
+
+    if not canonical and not candidates:
+        content_field, content_candidates, content_category, content_decision = (
+            _content_only_classification(content_profile)
+        )
+        if content_decision != "UNMAPPED_VISIBLE":
+            canonical = content_field
+            candidates = content_candidates
+            category = content_category
+            decision = content_decision
+            method = "content_profile"
+            reason = (
+                "cell values identify a content role; they do not establish a "
+                "specific financial metric"
+            )
+            if category == "metadata" and content_consistency == "CONTENT_ONLY":
+                content_consistency = "CORROBORATES"
+        elif content_profile and content_profile.content_shape == "MIXED":
+            decision = "CONTENT_MIXED_REVIEW"
+            category = "content_type"
+            candidates = content_profile.role_candidates
+            method = "content_profile"
+            reason = "cell types are mixed; inspect the column before mapping"
+
+    if category == "fundamental_metric":
+        if content_profile is None:
+            unresolved.append("column_content")
+            promotion = "NEEDS_CONTENT"
+        elif content_consistency == "CONTENT_CONFLICT":
+            unresolved.append("content_semantics")
+            promotion = "BLOCKED_CONTENT_CONFLICT"
+        elif content_consistency == "MIXED_REVIEW":
+            unresolved.append("content_review")
+            promotion = "CONTENT_REVIEW_REQUIRED"
+        elif content_consistency == "EMPTY_CONTENT":
+            unresolved.append("content_values")
+            promotion = "NEEDS_CONTENT"
+        elif unresolved:
+            promotion = "NEEDS_METADATA"
+        elif content_consistency == "CORROBORATES":
+            promotion = "MAPPING_CANDIDATE"
+        else:
+            promotion = "NEEDS_CONTENT_REVIEW"
     elif category == "market_metric":
         unresolved.append("as_of_time_and_mark_type")
         promotion = "NEEDS_METADATA"
     elif category in {"identity", "context", "metadata"}:
         promotion = "IDENTIFIED_NON_METRIC"
+        if content_consistency == "CONTENT_CONFLICT":
+            decision = "CONTENT_CONFLICT"
+            promotion = "BLOCKED_CONTENT_CONFLICT"
+    elif category == "content_type":
+        promotion = "CONTENT_TYPE_ONLY"
     else:
         promotion = "UNMAPPED_OR_REVIEW"
 
     if duplicate:
         decision = "AMBIGUOUS_DUPLICATE"
         promotion = "BLOCKED_DUPLICATE"
-        reason = (
-            reason + "; header collides with another column after normalization"
-        )
-    elif not canonical and candidates:
+        reason = reason + "; header collides with another column after normalization"
+    elif not canonical and candidates and decision not in {"NEAR_MATCH_REVIEW", "CONTENT_MIXED_REVIEW"}:
         decision = "AMBIGUOUS"
 
     return ColumnDiscovery(
@@ -474,11 +642,16 @@ def _discover_one_header(
         promotion_status=promotion,
         unresolved_metadata=tuple(dict.fromkeys(unresolved)),
         reason=reason,
+        content_profile=content_profile,
+        content_consistency=content_consistency,
     )
 
 
-def discover_screener_columns(headers: Sequence[str]) -> ColumnDiscoveryReport:
-    """Account for every header, including collisions, ambiguity and unknowns."""
+def discover_screener_columns(
+    headers: Sequence[str],
+    sample_rows: Optional[Sequence[object]] = None,
+) -> ColumnDiscoveryReport:
+    """Classify every header and profile its cell contents when supplied."""
 
     headers = tuple(str(header or "") for header in headers)
     keys = [
@@ -486,15 +659,42 @@ def discover_screener_columns(headers: Sequence[str]) -> ColumnDiscoveryReport:
         for h in headers
     ]
     duplicate_keys = {key for key in keys if keys.count(key) > 1}
-    columns = tuple(
-        _discover_one_header(index, header, keys[index - 1] in duplicate_keys)
-        for index, header in enumerate(headers, start=1)
-    )
-    return ColumnDiscoveryReport(header_count=len(headers), columns=columns)
+    values_by_column = [[] for _ in headers]
+
+    if sample_rows is not None:
+        for row in tuple(sample_rows)[:200]:
+            if isinstance(row, dict):
+                for index, header in enumerate(headers):
+                    values_by_column[index].append(row.get(header, ""))
+            elif isinstance(row, (list, tuple)):
+                for index in range(len(headers)):
+                    values_by_column[index].append(
+                        row[index] if index < len(row) else ""
+                    )
+            else:
+                for values in values_by_column:
+                    values.append("")
+
+    columns = []
+    for index, header in enumerate(headers, start=1):
+        content_profile = (
+            profile_column_values(values_by_column[index - 1])
+            if sample_rows is not None
+            else None
+        )
+        columns.append(
+            _discover_one_header(
+                index,
+                header,
+                keys[index - 1] in duplicate_keys,
+                content_profile,
+            )
+        )
+    return ColumnDiscoveryReport(header_count=len(headers), columns=tuple(columns))
 
 
 def discover_screener_csv_headers(csv_path: str | Path) -> ColumnDiscoveryReport:
-    """Read and classify the header row before full CSV ingestion."""
+    """Discover headers and cell-content patterns before full CSV ingestion."""
 
     payload = Path(csv_path).read_bytes()
     try:
@@ -506,11 +706,13 @@ def discover_screener_csv_headers(csv_path: str | Path) -> ColumnDiscoveryReport
         headers = next(reader)
     except StopIteration as exc:
         raise ValueError("Screener CSV has no header row") from exc
-    return discover_screener_columns(headers)
+    sample_rows = [tuple(row) for _, row in zip(range(200), reader)]
+    return discover_screener_columns(headers, sample_rows)
 
 
 def discover_screener_batch_columns(batch: ScreenerCsvBatch) -> ColumnDiscoveryReport:
-    return discover_screener_columns(batch.headers)
+    sample_rows = [dict(row.raw_values) for row in batch.rows[:200]]
+    return discover_screener_columns(batch.headers, sample_rows)
 
 
 def infer_field_mappings(
@@ -528,6 +730,7 @@ def infer_field_mappings(
             column.decision != "IDENTIFIED"
             or column.category != "fundamental_metric"
             or column.promotion_status != "MAPPING_CANDIDATE"
+            or column.content_consistency != "CORROBORATES"
         ):
             continue
         label = _FIELD_LABELS.get(column.canonical_field or "")
