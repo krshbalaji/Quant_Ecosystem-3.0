@@ -811,3 +811,19 @@ field_mappings:
 - Until those conditions are met, these fields are staging-only and remain excluded from MB2 scores, opportunities and GOW publication.
 
 **Remaining prerequisite:** A sanitized representative export is still needed to replace this generic template with verified header, period, unit and consolidation mappings. No new runtime parser, scoring integration, network path, broker route or LIVE execution behavior is introduced by this revision.
+
+---
+
+## Revision 1.7 — Holdings Snapshot Classification
+
+**Revision date:** 2026-12-09  
+**Status:** The supplied workbook was reviewed for structure only. Account identifiers, security names and position values are not copied into this repository.
+
+The workbook contains broker-specific position tables with security identifiers, quantities, average purchase prices, invested/current values and unrealized profit/loss fields. These describe portfolio positions and market marks. They do not provide issuer fundamentals or quarterly/annual financial evidence, so they cannot populate `mb2.evidence-ref.v1` or support MB2 scoring.
+
+The QE3 `PortfolioEngine` stores positions as `symbol`, `net_qty` and `avg_price`. Its replacement interface does not carry source worksheet, ISIN, currency, as-of time, price provenance or cost-basis conventions. Importing a statement directly into that shape would lose information needed to reconcile a holdings snapshot.
+
+A separate portfolio snapshot adapter must define an explicit source-sheet and header mapping, reviewed ISIN-to-instrument resolution, quantity semantics, currency and as-of rules, valuation and cost-basis treatment, duplicate handling and reconciliation. Preserve the source artifact and raw values. Keep unresolved fields unavailable. Any import must remain a portfolio snapshot operation and must not trigger broker orders or LIVE execution.
+
+**MB2 disposition:** Keep the Screener CSV-to-evidence mappings disabled pending a representative Screener export. Treat brokerage holdings statements as a separate portfolio-data source, outside issuer evidence and multibagger scoring.
+
