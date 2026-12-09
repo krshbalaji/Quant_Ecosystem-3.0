@@ -1,2 +1,2 @@
 Issuer Name,NSE Symbol,BSE Scrip Code,Sector,Sales Growth % FY2025,Net Sales FY2024-25 (Rs. Cr.) Consolidated,PAT FY2024-25 (INR crore) Consolidated,ROE FY2024-25 (%) Consolidated,Custom Memo
-Synthetic Example Co.,DUMMY-NSE-001,DUMMY-BSE-001,Industrials,12.5,1,250,148,17.6,fixture-only
+Synthetic Example Co.,DUMMY-NSE-001,DUMMY-BSE-001,Industrials,12.5,"1,250",148,17.6,fixture-only
