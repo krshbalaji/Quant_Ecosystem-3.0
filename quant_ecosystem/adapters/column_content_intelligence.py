@@ -177,7 +177,7 @@ def _classify_cell(value: str) -> Tuple[str, Tuple[str, ...], Tuple[str, ...], T
         if re.fullmatch(pattern, raw):
             return "DATE_VALUE", ("date_value",), (), ()
 
-    if label in {"true", "false", "yes", "no", "y", "n"}:
+    if label in {"true", "false", "yes", "no"}:
         return "BOOLEAN_VALUE", ("boolean_value",), (), ()
 
     return "TEXT_VALUE", ("text_value",), (), ()
