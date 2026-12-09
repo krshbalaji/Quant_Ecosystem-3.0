@@ -884,3 +884,30 @@ The CSV reader accepts an explicit `source_id` override for synthetic fixtures. 
 
 **Next mapping step:** Replace the synthetic headers and mapping definitions with exact headers from a real Screener export, then verify units, period, standalone/consolidated basis and source citations. The synthetic fixture demonstrates contract mechanics only and does not establish source compatibility.
 
+
+---
+
+## Revision 2.0 — Intelligent Column Discovery
+
+**Revision date:** 2026-12-10  
+**Status:** Header discovery and mapping candidates are implemented. Source-specific meanings remain subject to review.
+
+`screener_csv_ingest.py` now recognizes common company, NSE/BSE identifier and industry aliases such as `Issuer Name`, `NSE Symbol`, `BSE Scrip Code` and `Sector`. It still preserves every original header/value pair. Duplicate or normalization-colliding headers are rejected with the colliding names so they can be examined before import.
+
+`screener_evidence_mapper.py` provides `discover_screener_csv_headers`, `discover_screener_columns`, `discover_screener_batch_columns` and `infer_field_mappings`. Discovery returns one record for every source column, including column index, exact header, canonical candidate, match method, period/unit/currency/scale/basis candidates, unresolved metadata, and a disposition.
+
+Disposition rules:
+
+- Unique supported aliases are `IDENTIFIED`. Identity and context fields are reported as non-metric fields.
+- Financial metric headers with missing period, unit, currency where required, or consolidation basis are `NEEDS_METADATA`; they do not become inferred `FieldMapping` entries.
+- Generic or conflicting headers such as `Profit` or `Price` are `AMBIGUOUS` and keep their candidate fields for review.
+- Near matches receive suggestions only and are marked `NEAR_MATCH_REVIEW`; the suggested mapping is not applied.
+- Unrecognized headers remain `UNMAPPED_VISIBLE` in the discovery report and remain present in the raw staging row.
+- Headers that collide after normalization are `AMBIGUOUS_DUPLICATE`; full CSV import continues to fail closed until the source headers are disambiguated.
+
+The synthetic fixture `docs/multibagger2/fixtures/mb2_synthetic_screener_export.csv` now includes mixed aliases and formatting: `Sales Growth`, `Net Sales`, `PAT`, `ROE`, abbreviations, currency/scale labels and an unfamiliar `Custom Memo` column. Discovery identifies each header or reports it for review. The sample is fictional and does not claim these are real Screener export headers.
+
+`infer_field_mappings` creates exact-header mappings only for uniquely identified fundamental metrics whose period, unit, required currency and consolidation basis are explicit in the header. Scale labels such as `INR crore` are retained as units; numeric values are not converted. The candidate mapper continues to emit `UNVERIFIED` candidates only, with no canonical company ID, evidence ID, scoring or publication.
+
+**Limit:** Alias discovery identifies likely meanings but does not establish the provider's accounting definition, sign convention, period interpretation or source truth. Replace or confirm the aliases against a real Screener export before production use. Every unmapped or review-required column remains visible in the report rather than silently disappearing.
+
