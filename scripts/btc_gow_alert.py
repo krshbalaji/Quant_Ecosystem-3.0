@@ -374,13 +374,24 @@ def _load_state() -> dict[str, Any]:
         return {"schema_version": 1}
     except OSError as exc:
         raise MarketDataError("GOW state file cannot be read") from exc
+    def reject_json_constant(value: str):
+        raise ValueError(f"Non-standard JSON constant: {value}")
+
     try:
-        state = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise MarketDataError("GOW state file contains malformed JSON; preserve it for inspection") from exc
+        state = json.loads(raw, parse_constant=reject_json_constant)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise MarketDataError("GOW state file contains malformed or non-standard JSON; preserve it for inspection") from exc
     if not isinstance(state, dict):
         raise MarketDataError("GOW state file must contain a JSON object")
-    if "schema_version" in state and state["schema_version"] != 1:
+    allowed_fields = {
+        "schema_version", "last_sent_at", "notified_states", "last_error",
+        "last_observed_at", "last_observed_price", "last_observed_premium",
+        "world_alert_signature",
+    }
+    unknown_fields = set(state) - allowed_fields
+    if unknown_fields:
+        raise MarketDataError("GOW state file contains unsupported fields: " + ", ".join(sorted(unknown_fields)))
+    if "schema_version" in state and (type(state["schema_version"]) is not int or state["schema_version"] != 1):
         raise MarketDataError("GOW state file has an unsupported schema version")
     dict_fields = ("notified_states", "world_alert_signature")
     for key in dict_fields:
@@ -398,11 +409,12 @@ def _load_state() -> dict[str, Any]:
             raise MarketDataError(f"GOW state field {key} must be a finite number or null")
     if state.get("last_observed_price") is not None and state["last_observed_price"] <= 0:
         raise MarketDataError("GOW state last_observed_price must be positive")
-    if state.get("last_sent_at"):
-        try:
-            datetime.fromisoformat(state["last_sent_at"])
-        except ValueError as exc:
-            raise MarketDataError("GOW state last_sent_at is not a valid timestamp") from exc
+    for key in ("last_sent_at", "last_observed_at"):
+        if state.get(key):
+            try:
+                datetime.fromisoformat(state[key])
+            except ValueError as exc:
+                raise MarketDataError(f"GOW state {key} is not a valid timestamp") from exc
     state["schema_version"] = 1
     return state
 
