@@ -14,6 +14,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
 from .column_content_intelligence import ColumnContentProfile, profile_column_values
