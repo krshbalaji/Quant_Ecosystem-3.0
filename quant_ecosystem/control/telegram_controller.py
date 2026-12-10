@@ -167,7 +167,13 @@ class TelegramController:
                 if is_gow_callback:
                     action = str(data).split(":", 2)[1].lower() if len(str(data).split(":")) == 3 else ""
                     if action == "ack":
-                        self._answer_callback(callback.get("id", ""), "Acknowledged")
+                        if result == "GOW alert acknowledged.":
+                            feedback = "Acknowledged"
+                        else:
+                            feedback = "Acknowledgement failed"
+                            if result:
+                                self.send_message(result)
+                        self._answer_callback(callback.get("id", ""), feedback)
                     else:
                         delivered = bool(result) and bool(self.send_message(result))
                         if (
