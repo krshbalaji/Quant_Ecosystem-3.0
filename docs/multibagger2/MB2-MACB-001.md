@@ -1269,3 +1269,33 @@ An [official NSE Integrated Filing XBRL sample](https://nsearchives.nseindia.com
 The [NSE Data Sharing & Usage Policy](https://betanseapi.nseindia.com/static/market-data/nse-data-policy) describes agreement-controlled data use and includes corporate data in its scope. It does not by itself settle the permitted use of this public filing workflow. No automated collection, bulk retention, redistribution or source-specific adapter is authorized by this revision. Those remain gated on a representative export and confirmed usage terms.
 
 This amendment adds no scoring logic, runtime publisher, broker behavior, GOW actionability or LIVE execution.
+---
+
+## Revision 2.12 — NSE Filing Profile and Mapping Rules
+
+**Revision date:** 2026-12-10  
+**Status:** Public NSE filing examples were compared with the MB2 evidence contract. The evidence schema now carries optional accounting-framework, review-type and opinion metadata; the reporting-period basis includes half-year periods.
+
+### Public examples inspected
+
+- [Ind AS quarterly filing](https://nsearchives.nseindia.com/corporate/ixbrl/INTEGRATED_FILING_INDAS_213258_12112026231753_iXBRL_WEB.html): quarterly and year-to-date periods, INR, Lakhs, standalone basis, unaudited status and auditor-review notes.
+- [Consolidated annual filing](https://nsearchives.nseindia.com/corporate/ixbrl/INTEGRATED_FILING_NONINDAS_160406_22052026212016_iXBRL_WEB.html): audited consolidated figures, half-year and annual periods, and a non-Ind AS accounting presentation.
+- [Consolidated quarterly filing](https://nsearchives.nseindia.com/corporate/ixbrl/INTEGRATED_FILING_INDAS_174605_15072026125017_iXBRL_WEB.html): unaudited consolidated reporting and related review/opinion disclosures.
+- [Filed quarterly results and limited-review reports](https://nsearchives.nseindia.com/corporate/SIKKO_03112026140006_Outcome.pdf): standalone and consolidated statements with separate limited-review and unmodified-opinion notes.
+
+These examples establish the range of filing context the mapper must preserve. They do not establish automated-use rights or represent a validated production dataset.
+
+### Mapping rules
+
+1. Create separate evidence observations by issuer, metric, reporting period and consolidation basis. Keep quarter, half-year/YTD and fiscal-year values distinct, even when they appear in one filing.
+2. Preserve the source label and statement section with the raw value. Do not map by row position or label alone; repeated labels can appear in different statements or sections.
+3. Preserve currency, unit, accounting-framework label and standalone/consolidated basis. If a normalized amount is produced, retain the raw amount and source unit alongside it.
+4. Preserve audited/unaudited status, auditor-review status/type and opinion status separately from MB2 `verification_status`.
+5. Treat blank or dash cells as missing/unknown; preserve explicit numeric zero as zero. Do not fill missing line items with zero.
+6. Retain filing publication/retrieval times, reporting-period dates, source URI, artifact hash and mapping version. Record restatements or regroupings as new evidence that supersedes the prior observation.
+
+The existing evidence schema supports these fields without requiring them on older v1 records. The half-year basis is additive; existing period values remain valid.
+
+### Source-use boundary
+
+NSE public filings remain the provisional source of record for reported company fundamentals. The [NSE Data Sharing & Usage Policy](https://betanseapi.nseindia.com/static/market-data/nse-data-policy) describes agreement-controlled handling and includes corporate data in scope; it does not settle automated use of the public filing pages for this workflow. No scraper, bulk retention, redistribution or production adapter is added. Those remain gated on confirmed usage terms and a representative permitted export.
