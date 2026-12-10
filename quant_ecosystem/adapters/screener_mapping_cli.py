@@ -77,6 +77,105 @@ def build_discovery_payload(
     }
 
 
+def build_mapping_review_template(
+    discovery_payload: dict,
+    *,
+    mapping_version: str,
+) -> dict:
+    """Build a human-editable review scaffold; it is not an executable mapping."""
+
+    candidate_by_header = {
+        item["source_header_exact"]: item
+        for item in discovery_payload["inferred_mapping_candidates"]
+    }
+    reviewed_columns = []
+    for column in discovery_payload["columns"]:
+        header = column["source_header_exact"]
+        candidate = candidate_by_header.get(header)
+        canonical = column["canonical_field"]
+        if column["category"] not in {
+            "identity", "context", "metadata", "fundamental_metric"
+        }:
+            canonical = None
+
+        reviewed_columns.append(
+            {
+                "column_index": column["column_index"],
+                "source_header_exact": header,
+                "discovery": {
+                    "decision": column["decision"],
+                    "canonical_field": column["canonical_field"],
+                    "candidate_fields": column["candidate_fields"],
+                    "suggested_fields": column["suggested_fields"],
+                    "category": column["category"],
+                    "match_method": column["match_method"],
+                    "content_shape": (
+                        column["content_profile"]["content_shape"]
+                        if column["content_profile"]
+                        else None
+                    ),
+                    "content_consistency": column["content_consistency"],
+                    "promotion_status": column["promotion_status"],
+                    "unresolved_metadata": column["unresolved_metadata"],
+                },
+                "proposed_mapping": {
+                    "canonical_field": canonical,
+                    "claim": candidate["claim"] if candidate else None,
+                    "reporting_period": (
+                        candidate["reporting_period"]
+                        if candidate
+                        else column["reporting_period"]
+                    ),
+                    "unit": candidate["unit"] if candidate else column["unit"],
+                    "currency": (
+                        candidate["currency"] if candidate else column["currency"]
+                    ),
+                    "scale": column["scale"],
+                    "consolidation_basis": (
+                        candidate["consolidation_basis"]
+                        if candidate
+                        else column["consolidation_basis"]
+                    ),
+                    "parser": candidate["parser"] if candidate else None,
+                    "status": (
+                        "UNVERIFIED_REVIEW_REQUIRED"
+                        if candidate
+                        else "DISCOVERY_ONLY"
+                    ),
+                },
+                "review": {
+                    "decision": "PENDING",
+                    "approved_canonical_field": None,
+                    "approved_reporting_period": None,
+                    "approved_unit": None,
+                    "approved_currency": None,
+                    "approved_scale": None,
+                    "approved_consolidation_basis": None,
+                    "reviewer_id": None,
+                    "reviewed_at": None,
+                    "rationale": None,
+                },
+            }
+        )
+
+    return {
+        "template_type": "MB2_COLUMN_MAPPING_REVIEW",
+        "template_version": "1",
+        "review_status": "PENDING",
+        "allowed_review_decisions": [
+            "PENDING", "APPROVE", "REVISE", "NON_METRIC", "DEFER"
+        ],
+        "source": discovery_payload["source"],
+        "mapping_version": mapping_version,
+        "columns": reviewed_columns,
+        "raw_cell_values_included": False,
+        "automatic_mapping_applied": False,
+        "evidence_records_created": 0,
+        "runtime_mapping": False,
+        "publishable": False,
+    }
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -99,6 +198,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output",
         help="Optional JSON report path; stdout is used when omitted",
     )
+    parser.add_argument(
+        "--review-template-output",
+        help=(
+            "Optional JSON path for a human review scaffold; decisions remain "
+            "pending and the template is not a runtime mapping"
+        ),
+    )
     return parser
 
 
@@ -114,7 +220,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
-    rendered = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if args.output and args.review_template_output:
+        report_path = Path(args.output).expanduser().resolve()
+        template_path = Path(args.review_template_output).expanduser().resolve()
+        if report_path == template_path:
+            parser.error("--output and --review-template-output must be different files")
+
+    rendered = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
     if args.output:
         try:
             Path(args.output).write_text(rendered, encoding="utf-8")
@@ -122,6 +234,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(f"cannot write output report: {exc}")
     else:
         sys.stdout.write(rendered)
+
+    if args.review_template_output:
+        template = build_mapping_review_template(
+            payload,
+            mapping_version=args.mapping_version,
+        )
+        template_rendered = json.dumps(template, ensure_ascii=False, indent=2) + "\\n"
+        try:
+            Path(args.review_template_output).write_text(
+                template_rendered,
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            parser.error(f"cannot write review template: {exc}")
     return 0
 
 
