@@ -1122,3 +1122,15 @@ The [Screener export guide](https://support.screener.in/article/28-export-screen
 Accordingly, Screener remains a provisional source candidate, not an approved production data license. Do not add a network scraper/API client, commit a real export, publish source values, or treat an export as approved evidence based on the Premium CSV feature alone. A source-specific production adapter remains gated on usage-rights clarification and a representative export that can be reviewed within those rights. The existing synthetic CSV remains a mapping fixture only.
 
 No broker connection, order routing, GOW market-actionability change, or LIVE execution behavior is introduced.
+---
+
+## Revision 2.6 — Required CSV Source Identity
+
+**Revision date:** 2026-12-10  
+**Status:** CSV staging now requires an explicit caller-supplied source_id.
+
+read_screener_csv no longer defaults a file to screener.in. Every import must supply a non-empty source identifier, for example screener.in when the caller has verified that source label, or synthetic://mb2-fixture for the synthetic fixture. The identifier is provenance supplied by the caller; it does not verify the content, establish a license, or make the file eligible for evidence publication.
+
+The mixed-alias synthetic mapping smoke run still passes with nine headers represented, three unverified mapping candidates and no publishable records. A signature check confirmed that source_id is required and keyword-only.
+
+This change prevents silent source attribution. It does not resolve the usage-rights question in Revision 2.5 or authorize importing, retaining or publishing a real Screener export.
