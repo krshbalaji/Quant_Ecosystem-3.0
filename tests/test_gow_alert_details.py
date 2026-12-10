@@ -302,3 +302,16 @@ def test_controller_sends_explanation_without_touching_dashboard(monkeypatch, tm
     assert "GOW · WHY THIS MOVE" in sent[0]
     assert answered == [("callback-1", "Explanation sent")]
     assert actions[0][0].startswith("button:gow:why_move:")
+
+
+
+def test_new_alert_ids_are_lowercase_and_callback_safe():
+    alert_id = details.new_alert_id()
+    assert alert_id == alert_id.lower()
+    assert 8 <= len(alert_id) <= 48
+    assert details._path_for(alert_id).name == f"{alert_id}.json"
+
+
+def test_alert_id_rejects_path_traversal():
+    with pytest.raises(ValueError, match="Invalid GOW alert identifier"):
+        details.load_alert_detail("../secrets")
