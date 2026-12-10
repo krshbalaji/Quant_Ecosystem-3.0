@@ -506,6 +506,8 @@ def _format_notification_message(
     configured = world.get("configured_count", 0)
     usable = world.get("usable_count", 0)
     active = world.get("active_count", 0)
+    moves = (detail or {}).get("triggered_moves", [])
+    cleared = (detail or {}).get("cleared_moves", [])
 
     if alert_type == "HEARTBEAT":
         heading = "🟢 QE3 GOW · HEARTBEAT"
@@ -516,19 +518,14 @@ def _format_notification_message(
     else:
         heading = "🌍 QE3 GOW · MARKET UPDATE"
 
-    lines = [
-        f"{heading} · {now_local}",
-        f"BTC/USDT  ${snapshot['global_price_usd']:,.2f}  |  1H {snapshot['hour_change_pct']:+.2f}%",
-        f"4H close  ${snapshot['four_hour_close_usd']:,.2f}  |  state {states['price_zone']}",
-        f"Watch levels  reclaim ${reclaim:,.0f}  ·  breakdown ${breakdown:,.0f}",
-    ]
+    lines = [f"{heading} · {now_local}"]
 
-    moves = (detail or {}).get("triggered_moves", [])
+    # Put the event that caused the notification first; keep the first screen
+    # short enough to understand without opening a long global-market report.
     if moves:
-        lines.append("Triggered:")
-        for item in moves[:4]:
+        for item in moves[:3]:
             lines.append(
-                f"• {item['label']} {item['move_pct']:+.2f}% "
+                f"⚡ {item['label']} {item['move_pct']:+.2f}% "
                 f"(threshold {item['threshold_pct']:g}%)"
             )
     elif alert_type == "HEARTBEAT":
@@ -536,14 +533,19 @@ def _format_notification_message(
     else:
         lines.append("No new global threshold-crossing move in this update.")
 
-    cleared = (detail or {}).get("cleared_moves", [])
     if cleared:
-        lines.append("Cleared: " + ", ".join(cleared[:5]))
+        lines.append("Cleared: " + ", ".join(cleared[:4]))
+
+    lines.extend([
+        f"BTC/USDT ${snapshot['global_price_usd']:,.2f} · 1H {snapshot['hour_change_pct']:+.2f}%",
+        f"BTC 4H close ${snapshot['four_hour_close_usd']:,.2f} · {states['price_zone']}",
+        f"BTC 4H levels: reclaim ${reclaim:,.0f} / breakdown ${breakdown:,.0f}",
+    ])
 
     if book:
-        lines.append(f"CoinSwitch BTC/INR spread {book['spread_pct']:.2f}% ({states['spread_zone']})")
+        lines.append(f"BTC/INR venue spread {book['spread_pct']:.2f}% ({states['spread_zone']})")
     else:
-        lines.append("CoinSwitch BTC/INR execution data: UNAVAILABLE")
+        lines.append("BTC/INR venue data: UNAVAILABLE")
 
     if configured:
         lines.append(f"Global watch: {usable}/{configured} usable · {active} active")
