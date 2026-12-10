@@ -69,21 +69,25 @@ def validate_review_template(template: object) -> dict:
     if not isinstance(source, dict) or not _non_empty_string(source.get("source_id")):
         errors.append("source.source_id must be a non-empty string")
 
-    required_safety_flags = {
-        "raw_cell_values_included": False,
-        "automatic_mapping_applied": False,
-        "runtime_mapping": False,
-        "publishable": False,
-        "evidence_records_created": 0,
-    }
-    for key, expected in required_safety_flags.items():
-        if template.get(key) is not expected:
-            errors.append(f"{key} must be {str(expected).lower()}")
+    required_false_flags = (
+        "raw_cell_values_included",
+        "automatic_mapping_applied",
+        "runtime_mapping",
+        "publishable",
+    )
+    for key in required_false_flags:
+        if template.get(key) is not False:
+            errors.append(f"{key} must be false")
+    evidence_count = template.get("evidence_records_created")
+    if type(evidence_count) is not int or evidence_count != 0:
+        errors.append("evidence_records_created must be integer 0")
 
     columns = template.get("columns")
     if not isinstance(columns, list):
         errors.append("columns must be an array")
         columns = []
+    elif not columns:
+        errors.append("columns must contain at least one item")
 
     indexes = set()
     headers = set()
@@ -123,7 +127,7 @@ def validate_review_template(template: object) -> dict:
             continue
 
         decision = review.get("decision")
-        if decision not in _ALLOWED_DECISIONS:
+        if not isinstance(decision, str) or decision not in _ALLOWED_DECISIONS:
             errors.append(f"{prefix}.review.decision is unsupported")
             continue
         decision_counts[decision] += 1
