@@ -146,7 +146,8 @@
                     "FISCAL_YEAR",
                     "TTM",
                     "AS_OF_DATE",
-                    "OTHER"
+                    "OTHER",
+                    "HALF_YEAR"
                   ]
                 },
                 "start_date": {
@@ -235,8 +236,41 @@
                 "UNKNOWN"
               ],
               "description": "Whether auditor review is stated by the source; review does not imply a full audit."
+            },
+            "review_type": {
+              "type": "string",
+              "enum": [
+                "LIMITED_REVIEW",
+                "OTHER_REVIEW",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Review type as stated by the source, when available."
+            },
+            "opinion_status": {
+              "type": "string",
+              "enum": [
+                "UNMODIFIED",
+                "QUALIFIED",
+                "ADVERSE",
+                "DISCLAIMER",
+                "OTHER",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Auditor opinion status as stated by the source."
+            },
+            "opinion_text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source wording for an opinion or qualification when a normalized status is insufficient."
             }
           }
+        },
+        "accounting_framework": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accounting framework label as reported by the source; normalization is controlled by mapping_version."
         }
       },
       "allOf": [
