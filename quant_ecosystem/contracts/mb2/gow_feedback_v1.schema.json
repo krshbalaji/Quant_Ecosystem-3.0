@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qe3:gow:feedback:v1",
+  "title": "GOW Feedback v1",
+  "description": "Append-only observation for MB2 monitoring. Feedback does not directly promote, invalidate or execute a thesis.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "feedback_id",
+    "opportunity_id",
+    "assessment_id",
+    "observed_at",
+    "feedback_type",
+    "facts",
+    "evidence_refs",
+    "source_version",
+    "gow_engine_version",
+    "configuration_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "gow.feedback.v1"
+    },
+    "feedback_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "opportunity_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assessment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "feedback_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fact_name",
+          "value",
+          "observed_at",
+          "evidence_refs"
+        ],
+        "properties": {
+          "fact_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "null",
+              "object",
+              "array"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "source_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gow_engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "configuration_version": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
