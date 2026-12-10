@@ -1180,7 +1180,7 @@ The run used synthetic values, caller-supplied source ID `synthetic://mb2-conten
 ## Revision 2.9 — Human Mapping Review Template
 
 **Revision date:** 2026-12-10  
-**Status:** The discovery CLI now has an optional human-review template output. A local smoke run of this option is pending.
+**Status:** The discovery CLI now has optional human-review template output. A user-run synthetic smoke check completed successfully on 2026-12-10.
 
 Run from the repository root to create the discovery report and a separate review scaffold:
 
@@ -1188,6 +1188,23 @@ Run from the repository root to create the discovery report and a separate revie
 python -m quant_ecosystem.adapters.screener_mapping_cli --csv .\docs\multibagger2\fixtures\mb2_synthetic_screener_content_stress.csv --source-id "synthetic://mb2-content-stress" --mapping-version "synthetic-review-2" --output .\mb2_mapping_review_discovery.json --review-template-output .\mb2_mapping_review_template.json
 ```
 
-The template carries each exact header, its redacted content profile, discovery reasons, unresolved metadata and any proposed mapping. Every reviewer decision starts as `PENDING`; the reviewer fields are blank. The output contains no cell values and is not an executable mapping. Editing it does not apply a mapping, create evidence records, or make data publishable. It has no runtime consumer or approval validator; all review decisions must remain external until a separate, explicitly approved implementation defines those controls.
+The template carries each exact header, its redacted content profile, discovery reasons, unresolved metadata and any proposed mapping. Every reviewer decision starts as `PENDING`; the reviewer fields are blank.
+
+
+The user-run smoke check created and parsed the template with these results:
+
+| Check | Result |
+|---|---|
+| Template type | `MB2_COLUMN_MAPPING_REVIEW` |
+| Review status | `PENDING` |
+| Columns | 14 |
+| Non-pending review decisions | 0 |
+| Raw values included | false |
+| Runtime mapping | false |
+| Evidence records created | 0 |
+| Publishable | false |
+
+This verifies template generation and its initial safety state for the synthetic fixture. It does not validate edited review decisions or establish a runtime mapping workflow.
+ The output contains no cell values and is not an executable mapping. Editing it does not apply a mapping, create evidence records, or make data publishable. It has no runtime consumer or approval validator; all review decisions must remain external until a separate, explicitly approved implementation defines those controls.
 
 This source-neutral review scaffold does not change the production-source gate. Source usage rights and a representative export are still required before a source-specific adapter or production mapping can be considered.
