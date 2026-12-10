@@ -169,13 +169,17 @@ class TelegramController:
                     if action == "ack":
                         self._answer_callback(callback.get("id", ""), "Acknowledged")
                     else:
-                        if result:
-                            self.send_message(result)
-                        feedback = "Details unavailable" if (
+                        delivered = bool(result) and bool(self.send_message(result))
+                        if (
                             str(result).startswith("Invalid GOW")
                             or "unavailable" in str(result).lower()
                             or "could not be read" in str(result).lower()
-                        ) else "Explanation sent"
+                        ):
+                            feedback = "Details unavailable"
+                        elif delivered:
+                            feedback = "Explanation sent"
+                        else:
+                            feedback = "Explanation delivery failed"
                         self._answer_callback(callback.get("id", ""), feedback)
                 else:
                     self._answer_callback(callback.get("id", ""), result)
