@@ -713,16 +713,40 @@ def _run_scan(args: argparse.Namespace) -> int:
     recovering = bool(state.get("last_error"))
     should_send = args.force or recovering or _should_notify(snapshot, states, world_signature, state)
     if should_send:
-        message = format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at")))
+        alert_type = _notification_type(
+            snapshot, states, world_signature, state,
+            recovering=recovering, force=args.force,
+        )
+        alert_id = new_alert_id()
+        detail = _build_market_detail(
+            alert_id=alert_id,
+            alert_type=alert_type,
+            snapshot=snapshot,
+            states=states,
+            world_watch=world_watch,
+            world_signature=world_signature,
+            previous_world_signature=state.get("world_alert_signature"),
+        )
+        reply_markup = None
+        if alert_type in {"MARKET_MOVE", "MARKET_STATE"}:
+            try:
+                save_alert_detail(alert_id, detail)
+            except (OSError, TypeError, ValueError):
+                logging.exception("GOW alert detail could not be saved; interactive alert not sent")
+                return 1
+            reply_markup = build_inline_keyboard(alert_id, alert_type)
+
+        message = _format_notification_message(alert_type, snapshot, states, detail)
         if recovering:
-            message = "GOW data feed recovered.\n" + message
-        if not notifier.send(message):
+            message = "GOW data feed recovered.\\n" + message
+        if not notifier.send(message, reply_markup=reply_markup):
             logging.error("Telegram delivery failed; will retry on the next scheduled scan")
             return 1
         state["last_sent_at"] = datetime.now(timezone.utc).isoformat()
         state["notified_states"] = states
         state.pop("last_error", None)
         logging.info("Telegram GOW alert delivered")
+        logging.info("GOW notification type=%s alert_id=%s", alert_type, alert_id if reply_markup else "none")
     else:
         logging.info("Scan complete; no material alert change")
 
