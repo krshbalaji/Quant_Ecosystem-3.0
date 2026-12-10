@@ -17,8 +17,6 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 
-SOURCE_ID = "screener.in"
-
 _ROLE_ALIASES = {
     "company": {
         "company", "companyname", "name", "issuer", "issuername",
@@ -121,19 +119,21 @@ def _resolve_columns(headers: Tuple[str, ...]) -> dict:
 def read_screener_csv(
     csv_path: str | Path,
     *,
+    source_id: str,
     ingested_at: Optional[datetime] = None,
     exported_at: Optional[datetime] = None,
-    source_id: str = SOURCE_ID,
 ) -> ScreenerCsvBatch:
-    """Read a user-exported CSV without network access or metric inference.
+    """Read a user-provided CSV without network access or metric inference.
 
-    exported_at is optional because the export itself may not state its
-    observation time. The function never substitutes file modification time
-    or import time for that source timestamp.
+    source_id is required caller-supplied provenance; it does not verify the
+    source or establish permission to use its data. Use a synthetic:// source
+    identifier for fixtures. exported_at is optional because the file may not
+    state its observation time. The function never substitutes file
+    modification time or import time for that source timestamp.
     """
 
-    if not source_id.strip():
-        raise ValueError("source_id must not be empty")
+    if not isinstance(source_id, str) or not source_id.strip():
+        raise ValueError("source_id must be a non-empty string")
 
     path = Path(csv_path)
     payload = path.read_bytes()
