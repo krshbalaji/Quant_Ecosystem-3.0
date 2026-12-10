@@ -211,6 +211,32 @@
         "reporting_period": {
           "type": "string",
           "minLength": 1
+        },
+        "assurance": {
+          "type": "object",
+          "description": "Source-reported assurance for this financial observation. This is distinct from MB2 verification_status.",
+          "properties": {
+            "audit_status": {
+              "type": "string",
+              "enum": [
+                "AUDITED",
+                "UNAUDITED",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Audit status as stated by the source."
+            },
+            "review_status": {
+              "type": "string",
+              "enum": [
+                "REVIEWED",
+                "NOT_REVIEWED",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Whether auditor review is stated by the source; review does not imply a full audit."
+            }
+          }
         }
       },
       "allOf": [
