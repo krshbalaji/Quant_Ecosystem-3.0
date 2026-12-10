@@ -1150,3 +1150,26 @@ python -m quant_ecosystem.adapters.screener_mapping_cli --csv .\docs\multibagger
 The command requires both the CSV path and explicit source_id. The source ID is caller-supplied provenance; it does not verify source truth or usage rights. The JSON report includes exact headers, cell-content profiles, unresolved fields and candidate mapping metadata, but no raw cell values. Mapping candidates remain unverified, evidence_records_created is zero, automatic_mapping_applied is false and publishable is false. The output report is local and must not be committed when it contains details from a real export.
 
 A smoke run against the synthetic fixture represented all nine columns, reported three unverified mapping candidates and emitted no raw cell values. This verifies the report path only; the fixture is not a real Screener source sample.
+
+---
+
+## Revision 2.8 — Multi-Row Content-Discovery Stress Run
+
+**Revision date:** 2026-12-10  
+**Status:** A four-row synthetic content-discovery run was executed locally and its summary reviewed. This is a mapping smoke run, not validation against a real Screener export.
+
+The fixture `docs/multibagger2/fixtures/mb2_synthetic_screener_content_stress.csv` exercises alternate metric labels, unlabelled metadata columns, numeric-only values, and mixed cell content. The CLI report recorded:
+
+| Result | Count |
+|---|---:|
+| Headers represented | 14 of 14 |
+| Identified | 11 |
+| Content type only | 2 |
+| Content conflict / mixed review | 1 |
+| Ambiguous | 0 |
+| Unmapped | 0 |
+| Needs metadata | 0 |
+
+The `Unlabelled Basis`, `Unlabelled Metric` and `Unlabelled Period` columns were identified by their cell contents. Alternate metric labels such as `Turnover`, `Profit After Tax` and `Return on Net Worth` were identified. `Opaque Numeric` remained a numeric content type without a specific financial metric; numeric values alone do not establish whether a column is revenue, profit or another measure. `Mixed Metric Data` was flagged for review, and `Custom Memo` remained text content only.
+
+The run used synthetic values, caller-supplied source ID `synthetic://mb2-content-stress` and mapping label `synthetic-review-2`. The report is discovery-only: it includes no raw cell values, applies no automatic mapping, creates no evidence records and is not publishable. These results demonstrate the intended classification behavior for this fixture only; they do not establish source rights, validate real issuer data or approve production mappings.
