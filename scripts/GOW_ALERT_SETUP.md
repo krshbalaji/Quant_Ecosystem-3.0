@@ -60,7 +60,7 @@ The current BTC/global watcher generates market observations and heartbeat messa
 After reviewing the Task Scheduler Operational log, the existing task was found to stop when the laptop switched to battery power and to have missed-run recovery disabled. Back up and harden the existing task without replacing its action or hourly trigger:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\harden_btc_gow_task.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\harden_btc_gow_task.ps1
 ```
 
 The script exports the current task XML, enables battery operation, prevents a battery transition from stopping an in-flight scan, enables start-when-available recovery, and preserves the existing no-overlap policy and all other task settings.
