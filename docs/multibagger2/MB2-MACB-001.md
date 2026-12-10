@@ -1102,3 +1102,23 @@ These files express structural validation rules for the approved Phase 1 contrac
 Phase 1 contract review is recorded as approved. The source-backed Phase 2 fundamentals adapter remains gated on selection of an NSE data source and usage terms, and review of a representative export. The synthetic CSV continues to demonstrate column discovery only; it is not evidence for production source mappings.
 
 No broker integration, order routing, GOW actionability change or LIVE execution behavior was added.
+---
+
+## Revision 2.5 — Source-Neutral Contract Validation
+
+**Revision date:** 2026-12-10  
+**Status:** Four approved contract schemas now have a source-neutral structural validator. The Screener source remains unapproved for production storage or processing pending clarification of usage rights.
+
+### Contract validation
+
+The package quant_ecosystem/contracts/mb2 exposes get_schema, validate_contract and assert_valid_contract for mb2.opportunity.v1, mb2.evidence-ref.v1, gow.market-assessment.v1 and gow.feedback.v1. The optional dependency is declared in requirements-contracts.txt. Validation checks JSON Schema shape and formats only; it does not resolve company or instrument IDs, verify evidence truth, apply a source-specific freshness policy, or authorize a lifecycle transition.
+
+A focused synthetic smoke run compiled all four schemas, accepted one valid payload per schema, rejected an identity-unresolved evidence record, and rejected an ACTIVE_THESIS opportunity with no evidence references. No real financial values were used and no test fixture was added to the repository for that run.
+
+### Screener source constraint
+
+The [Screener export guide](https://support.screener.in/article/28-export-screen-results) says there is no Screener API, documents manual CSV export for importing screen results into scripts, and states that export is a Premium feature with up to 50 columns. The [Screener Terms of Service](https://www.screener.in/guides/terms/) currently state a personal, non-commercial, transitory-viewing license and restrictions on copying, modifying, transferring or mirroring site materials. The broad terms and the export guide do not establish whether retaining and processing a downloaded file in this QE3 workflow is permitted.
+
+Accordingly, Screener remains a provisional source candidate, not an approved production data license. Do not add a network scraper/API client, commit a real export, publish source values, or treat an export as approved evidence based on the Premium CSV feature alone. A source-specific production adapter remains gated on usage-rights clarification and a representative export that can be reviewed within those rights. The existing synthetic CSV remains a mapping fixture only.
+
+No broker connection, order routing, GOW market-actionability change, or LIVE execution behavior is introduced.
