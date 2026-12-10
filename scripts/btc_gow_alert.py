@@ -703,7 +703,7 @@ def _run_scan(args: argparse.Namespace) -> int:
     except Exception:
         logging.exception("GOW scan could not complete because of an unexpected internal error")
         if not args.dry_run and notifier.enabled() and state.get("last_error") != "unexpected_internal_error":
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
+            if notifier.send(f"QE3 GOW SYSTEM ERROR · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
                 state["last_error"] = "unexpected_internal_error"
                 _save_state(state)
         return 1
