@@ -226,7 +226,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if report_path == template_path:
             parser.error("--output and --review-template-output must be different files")
 
-    rendered = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
+    rendered = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         try:
             Path(args.output).write_text(rendered, encoding="utf-8")
@@ -240,7 +240,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             payload,
             mapping_version=args.mapping_version,
         )
-        template_rendered = json.dumps(template, ensure_ascii=False, indent=2) + "\\n"
+        template_rendered = json.dumps(template, ensure_ascii=False, indent=2) + "\n"
         try:
             Path(args.review_template_output).write_text(
                 template_rendered,
