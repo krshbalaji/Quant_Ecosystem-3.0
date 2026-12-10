@@ -926,3 +926,131 @@ When a header is unfamiliar, content can identify self-describing roles such as 
 The synthetic fixture still produces three unverified fundamental mapping candidates for Net Sales/Revenue, PAT/Net Profit and ROE. Sales Growth remains blocked pending consolidation basis. Custom Memo is classified by its text contents only and receives no metric mapping. Candidates retain no canonical company ID or evidence ID and remain ineligible for scoring and publication.
 
 **Limit:** Content profiling corroborates data type and explicit self-describing values; it does not verify provider definitions or infer semantic meaning from numeric magnitude. Confirm any production field mapping against a representative export and source documentation.
+
+---
+
+## Revision 2.2 — Phase 0 Recovery, Inventory & Consolidation Assessment
+
+**Revision date:** 2026-12-10  
+**Status:** Recovered local V1/V2 artifact inventory completed; original V1 scoring source remains unrecovered. QE3 integration review is limited to the inspected profile, portfolio/risk and signal-normalization components. This revision records evidence and dispositions; it does not authorize Phase 1 or runtime implementation.
+
+### 1. Recovery scope and evidence boundary
+
+The inventory below describes the recovered directories on the inspected workstation. It does not establish that no other copy, archive, source checkout or historical implementation exists elsewhere. The earlier source-recovery search found audit/inventory references and QE3 profile code, but did not recover the original V1 scoring implementation.
+
+The recovered V1 directory contains nine CSV files and no Python source files. The recovered V2 directory contains five files, of which only two are Python implementation files. V2 is therefore a small data-layer prototype, not a complete engine.
+
+### 2. Exact V1 inventory
+
+Root: `ELITE MULTIBAGGER AUTO-MODULE (v1.0)/multibagger_engine/`
+
+| Relative path | Bytes | Evidence-based disposition |
+|---|---:|---|
+| `data_files/history.csv` | 7,568 | RETAIN as historical signal observations; not verified backtest truth |
+| `data_files/input_stocks.csv` | 505 | RESEARCH; financial inputs lack source, period and unit metadata |
+| `data_files/input_stocks1.csv` | 102 | RETAIN separately as historical US input data; do not mix with NSE discovery |
+| `data_files/nse_results.csv` | 514 | RESEARCH; reconstruct signal-generation logic before reuse |
+| `data_files/nse_universe.csv` | 4,502 | RETAIN as a historical 500-symbol NSE universe snapshot; refresh and validate before current use |
+| `data_files/output_results.csv` | 2 | RETIRE from implementation consideration; effectively empty |
+| `data_files/pnl.csv` | 198 | RETAIN separately as historical US P&L data; validate calculation and provenance |
+| `data_files/portfolio.csv` | 211 | RETAIN separately as historical US portfolio data; not an NSE discovery source |
+| `data_files/screening_summary.csv` | 129 | REPAIR/INVESTIGATE; reported counts are internally inconsistent with the available history records |
+
+#### V1 observations and unresolved questions
+
+- `nse_universe.csv` contains 500 unique symbols in the recovered snapshot. This is historical coverage evidence, not proof of a current or continuously maintained 500-stock universe.
+- `history.csv` contains 159 records across 76 unique stocks, with BUY, ACCUMULATE and IGNORE labels. Repeated records and mixed timestamp formats require normalization and run-identity analysis before any performance study.
+- Historical records matched the recovered NSE universe. That confirms membership against this snapshot only.
+- The screening summary reports 20 ranked and zero scored records while the history file contains BUY and ACCUMULATE records. The files may represent different runs or stages; the discrepancy is unresolved and must not be silently reconciled.
+- The scoring formula, factor definitions, data source lineage, screening execution code and ranking logic were not recovered in the V1 directory.
+- Financial input values have no adequate source, reporting-period, currency, unit or consolidation metadata. They are not approved for scoring.
+- US input, portfolio and P&L artifacts remain a separate data lineage and must not be blended into NSE opportunity discovery.
+
+### 3. Exact V2 inventory
+
+Root: `ELITE MULTIBAGGER AUTO-MODULE (v1.0)/multibagger_engine_v2/`
+
+| Relative path | Bytes | Evidence-based disposition |
+|---|---:|---|
+| `.gitignore` | 171 | REFERENCE only; ignored filenames do not prove implemented functionality |
+| `data/__init__.py` | 0 | No implementation value |
+| `data/data_loader.py` | 1,322 | REPAIR/REBUILD candidate; source and fundamental fields require validation |
+| `data/market_data.py` | 2,143 | REPAIR/REBUILD candidate; prototype feed and sentiment assumptions require replacement or explicit labelling |
+| `data/sample_data.csv` | 285 | RESEARCH only; sample values have no source attribution or temporal provenance |
+
+The separately recovered V2 ZIP was 2,860 bytes and contained the same small data-layer prototype files. Its presence does not establish a fuller executable engine.
+
+#### V2 implementation limitations
+
+- The fundamental loader uses a hardcoded ten-symbol list.
+- Promoter holding, revenue growth, profit growth and capex growth are hardcoded placeholders in the loader.
+- The yfinance-derived fields do not, by themselves, establish verified reporting periods, source lineage, currency, units or consolidated/standalone basis.
+- Market-data helpers use short historical windows and are not demonstrated as a validated real-time feed.
+- The India VIX fallback value of 17 is synthetic fallback behaviour and must never be represented as a live observation.
+- The market-sentiment helper uses a short NIFTY price-change proxy. It is not options put/call ratio (PCR) or a validated market breadth measure.
+- Sample rows are unverified examples, not issuer evidence or historical outcomes.
+
+### 4. QE3 Multibagger-related capability review
+
+The inspected QE3 source establishes a Multibagger profile and supporting portfolio/decision machinery. It does not establish a fundamental discovery or valuation engine.
+
+| QE3 capability | Observed behaviour | MB2 disposition |
+|---|---|---|
+| Multibagger profile and registry | `MULTIBAGGER` is a profile type and is registered | RETAIN as a profile/integration reference; not a discovery authority |
+| Conviction scaler | Can return `BUY_MORE` or `HOLD` using position state and a trend proxy | RESEARCH/REUSE selectively for later portfolio integration; not issuer qualification |
+| Capital allocator | Default Multibagger bucket weight is 25% | REUSE concept only after independent allocation, normalization and risk validation; 25% is not an approved MB2 allocation |
+| Overtrade guard | Multibagger defaults include two trades per day and a four-loss streak limit | REUSE selectively as generic discipline policy; validate lifecycle and applicability |
+| Revenge guard | Multibagger profile lock after a loss is 180 minutes | REUSE selectively as generic discipline policy; not a research-quality control |
+| Decision arbitration | A test compares synthetic BTC scalp and Multibagger signals | REUSE only as a decision-infrastructure reference; the test does not validate multibagger research |
+| Signal normalizer | Maps `ACCUMULATE` to canonical `BUY` | REPAIR/ADAPT at the contract boundary so recommendation semantics remain distinguishable |
+
+The signal normalizer preserves the raw payload in metadata, but maps `ACCUMULATE` to `BUY` for the canonical side. MB2 must not lose the distinction between a new entry recommendation and an accumulation/add recommendation. Keep action, recommendation and intent as separate contract concepts where applicable; preserve the original source value and provenance.
+
+The observed QE3 arbitration test uses constructed inputs and checks arbitration behaviour. It is not evidence of financial statement analysis, business quality, forward earnings, valuation, structural-growth discovery or realized multibagger performance.
+
+### 5. Consolidation register
+
+| Capability | Recovered source | Decision | Gate before reuse/build |
+|---|---|---|---|
+| Historical NSE universe | V1 CSV | RETAIN | Refresh membership, identifiers and as-of date |
+| Historical screening records | V1 CSV | RETAIN | Normalize timestamps, identify runs and establish provenance |
+| V1 scoring/ranking logic | Not recovered | REBUILD only if recovery fails | Continue bounded source recovery; document reconstruction assumptions |
+| Fundamental input data | V1 CSV / V2 loader | RESEARCH, then REBUILD/REPAIR | Source, period, currency, unit, consolidation basis and issuer mapping |
+| NSE technical results | V1 CSV / QE3 scanner candidates | RESEARCH/MERGE candidate | Recover logic, validate feeds and prevent synthetic fields from becoming evidence |
+| V2 market data | V2 prototype / QE3 data components | MERGE/REPAIR candidate | Select canonical adapter and validate coverage, freshness and failure behaviour |
+| V2 sample data and placeholders | V2 | RETIRE from evidence/scoring use | Keep only as clearly labelled test fixtures if needed |
+| US portfolio and P&L artifacts | V1 CSV | RETAIN separately | Separate instrument universe and data lineage |
+| QE3 Multibagger profile | QE3 | RETAIN as integration reference | Versioned contract and semantic compatibility |
+| QE3 capital/risk/discipline | QE3 | REUSE selectively after validation | Independent risk review; no inherited allocation weights by default |
+| Signal normalization | QE3 | REPAIR/ADAPT | Preserve BUY, ACCUMULATE, ADD, HOLD and EXIT semantics |
+| Forward earnings and valuation | Not established in recovered V1/V2/QE3 profile | BUILD independently | Source-backed financial evidence and reproducible assumptions |
+| Structural discovery and internal SSIE workflow | Not established by recovered V1/V2 artifacts | BUILD per approved roadmap | Traceable change-to-company economic transmission and event provenance |
+
+No recovered V1/V2 component is approved for production reuse solely on the basis of this inventory.
+
+### 6. Phase 0 conclusion
+
+Phase 0 is **inventory-complete for the recovered workstation artifacts**, with original V1 scoring/source recovery explicitly unresolved. This is not a claim that every historical copy has been located, nor that the proposed replacement design has been validated in runtime.
+
+The current evidence supports the following conclusions:
+
+1. V1 is a historical CSV data collection; its scoring implementation was not recovered.
+2. V2 is a small data-layer prototype with placeholders and unverified feed assumptions.
+3. QE3 has a Multibagger profile and portfolio/risk/decision infrastructure, but the inspected evidence does not establish a fundamental multibagger discovery engine.
+4. Historical V1 scores and signals must not be promoted as verified research conviction, backtest performance or evidence-backed recommendations.
+5. Synthetic, placeholder, heuristic and unverified values must remain explicitly segregated from verified evidence.
+6. MB2 conventional and structural discovery, evidence/research, forward earnings, valuation and thesis monitoring remain independent capabilities to be specified and validated.
+
+### 7. Approval gate before Phase 1
+
+Phase 1 contract design may begin only after the user reviews and approves the following:
+
+- The Phase 0 inventory and dispositions in this revision.
+- Whether further bounded recovery of original V1 scoring code is warranted, and the search locations considered in scope.
+- The canonical source/data strategy for NSE fundamentals, including licensing/usage constraints and historical depth.
+- The canonical ownership boundaries between MB2 research, QE3 portfolio/risk services and GOW market actionability.
+- The semantic contract for action, recommendation and intent, including preservation of ACCUMULATE.
+- The evidence, provenance, missing-data and validation rules required before any candidate can be scored or published.
+
+Until that approval is explicit, do not start Phase 1 implementation, change runtime modules, alter GOW, connect brokers, submit orders or enable LIVE execution. GOW continues independently and must not be blocked by MB2 Phase 0.
+
