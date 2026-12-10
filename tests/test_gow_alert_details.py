@@ -9,7 +9,7 @@ from quant_ecosystem.control.telegram_controller import TelegramController
 from scripts.btc_gow_alert import TelegramAlertSender, _format_notification_message, _notification_type
 
 
-def _market_detail(alert_id="20261210T080900-a1b2c3d4"):
+def _market_detail(alert_id="20261210t080900-a1b2c3d4"):
     return {
         "alert_id": alert_id,
         "alert_type": "MARKET_MOVE",
@@ -40,7 +40,7 @@ def _market_detail(alert_id="20261210T080900-a1b2c3d4"):
     }
 
 
-def _opportunity_detail(alert_id="20261210T081000-e5f6a7b8"):
+def _opportunity_detail(alert_id="20261210t081000-e5f6a7b8"):
     return {
         "alert_id": alert_id,
         "alert_type": "OPPORTUNITY",
@@ -64,7 +64,7 @@ def _opportunity_detail(alert_id="20261210T081000-e5f6a7b8"):
 
 
 def test_market_move_keyboard_is_read_only_and_explanatory():
-    keyboard = details.build_inline_keyboard("20261210T080900-a1b2c3d4", "MARKET_MOVE")
+    keyboard = details.build_inline_keyboard("20261210t080900-a1b2c3d4", "MARKET_MOVE")
     buttons = [button for row in keyboard["inline_keyboard"] for button in row]
     assert [button["text"] for button in buttons] == [
         "WHY THIS MOVE", "CHART & LEVELS", "RISK & INVALIDATION", "ACKNOWLEDGE"
@@ -74,7 +74,7 @@ def test_market_move_keyboard_is_read_only_and_explanatory():
 
 
 def test_opportunity_keyboard_uses_the_agreed_five_actions():
-    keyboard = details.build_inline_keyboard("20261210T081000-e5f6a7b8", "OPPORTUNITY")
+    keyboard = details.build_inline_keyboard("20261210t081000-e5f6a7b8", "OPPORTUNITY")
     buttons = [button for row in keyboard["inline_keyboard"] for button in row]
     assert [button["text"] for button in buttons] == [
         "WHY THIS TRADE", "POSITION DETAILS", "CHART & LEVELS",
