@@ -1081,3 +1081,24 @@ The architecture owner can accept or revise each proposed default above. Phase 1
 A source-backed Phase 2 fundamentals adapter remains gated on an approved data source and usage terms, plus a representative export whose exact headers, units, reporting periods, consolidation basis and issuer identifiers can be verified. The synthetic CSV mapping run exercises column profiling only; it does not satisfy that evidence requirement.
 
 No scoring thresholds, production source mapping, runtime module, GOW integration or broker/live-execution behavior is introduced by this revision.
+---
+
+## Revision 2.4 — Approved Phase 1 Contract Schemas
+
+**Revision date:** 2026-12-10  
+**Status:** The user approved the proposed Phase 1 defaults in Revision 2.3 and requested continuation. The reviewed contract baseline and proposed treatment of remaining open decisions are accepted for contract-schema work.
+
+The following machine-readable JSON Schema artifacts were added under quant_ecosystem/contracts/mb2:
+
+| Schema file | Contract |
+|---|---|
+| mb2_opportunity_v1.schema.json | mb2.opportunity.v1 research snapshot |
+| mb2_evidence_ref_v1.schema.json | mb2.evidence-ref.v1 immutable evidence reference |
+| gow_market_assessment_v1.schema.json | gow.market-assessment.v1 market-only assessment |
+| gow_feedback_v1.schema.json | gow.feedback.v1 append-only monitoring feedback |
+
+These files express structural validation rules for the approved Phase 1 contracts. They do not implement a runtime reader, writer, publisher, GOW exchange, evidence verifier, score engine or lifecycle transition service. Cross-record checks—such as verifying referenced evidence, resolving issuer/instrument mappings, enforcing freshness policy and requiring an authorized human review—remain runtime responsibilities.
+
+Phase 1 contract review is recorded as approved. The source-backed Phase 2 fundamentals adapter remains gated on selection of an NSE data source and usage terms, and review of a representative export. The synthetic CSV continues to demonstrate column discovery only; it is not evidence for production source mappings.
+
+No broker integration, order routing, GOW actionability change or LIVE execution behavior was added.
