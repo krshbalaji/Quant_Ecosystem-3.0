@@ -26,7 +26,7 @@ def new_alert_id() -> str:
     """Return a compact opaque identifier suitable for Telegram callback_data."""
     from uuid import uuid4
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%S")
     return f"{stamp}-{uuid4().hex[:8]}"
 
 
