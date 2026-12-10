@@ -1214,7 +1214,7 @@ This source-neutral review scaffold does not change the production-source gate. 
 ## Revision 2.10 — Review Template Validation Only
 
 **Revision date:** 2026-12-10  
-**Status:** A local, validation-only CLI checks a human-edited mapping review template. A smoke run is pending.
+**Status:** A local, validation-only CLI checks a human-edited mapping review template. Its draft-state smoke check completed on 2026-12-10 against the 14-column synthetic template.
 
 Run from the repository root to validate the current template:
 
@@ -1223,5 +1223,20 @@ python -m quant_ecosystem.adapters.screener_mapping_review_cli --template .\mb2_
 ```
 
 The validator checks the template type/version, unique column indexes and headers, allowed decisions, reviewer identity/time/rationale for final decisions, required metadata for approved/revised mappings, and the template's non-publishing safety flags. It reports schema validity, pending decision count and review completeness. Add `--require-complete` to return a non-zero exit code while any decision remains pending.
+
+The draft-state smoke check reported:
+
+| Check | Result |
+|---|---|
+| Schema valid | true |
+| Review complete | false |
+| Columns | 14 |
+| Pending decisions | 14 |
+| Runtime mapping applied | false |
+| Evidence records created | 0 |
+| Publishable | false |
+
+This verifies validation of the untouched pending template. A completed human review, required-metadata resolution, and the `--require-complete` exit behavior have not been exercised.
+
 
 Validation is structural and review-workflow only. It does not decide whether a mapping is factually correct, apply mappings to CSV rows, create evidence, verify sources or usage rights, or make a record publishable. The validator never rewrites the review template.
