@@ -1244,3 +1244,28 @@ The synthetic `REVISE` path then completed with one revised proposal and thirtee
 
 
 Validation is structural and review-workflow only. It does not decide whether a mapping is factually correct, apply mappings to CSV rows, create evidence, verify sources or usage rights, or make a record publishable. The validator never rewrites the review template.
+---
+
+## Revision 2.11 — Filed Financial Assurance Metadata
+
+**Revision date:** 2026-12-10  
+**Status:** The MB2 evidence-reference schema now permits optional, typed assurance metadata for source-reported financial observations.
+
+### Contract addition
+
+`value.assurance` may carry:
+
+| Field | Values | Meaning |
+|---|---|---|
+| `audit_status` | `AUDITED`, `UNAUDITED`, `NOT_APPLICABLE`, `UNKNOWN` | Audit status as stated by the filing. |
+| `review_status` | `REVIEWED`, `NOT_REVIEWED`, `NOT_APPLICABLE`, `UNKNOWN` | Whether auditor review is stated by the source; review does not imply a full audit. |
+
+The object and both fields are optional, so existing v1 records remain valid. For a filing that states results are unaudited and describes auditor review, preserve both facts separately. `verification_status` remains MB2's evidence-review state and must not be inferred from the source assurance labels.
+
+### Source observation and boundary
+
+An [official NSE Integrated Filing XBRL sample](https://nsearchives.nseindia.com/corporate/ixbrl/INTEGRATED_FILING_INDAS_213258_12112026231753_iXBRL_WEB.html) exposes issuer identifiers, currency, rounding unit, reporting period, standalone/consolidated basis and audited/unaudited status; its notes separately describe auditor review. This is one filing inspected for contract fit, not a representative source export or a validated production mapping.
+
+The [NSE Data Sharing & Usage Policy](https://betanseapi.nseindia.com/static/market-data/nse-data-policy) describes agreement-controlled data use and includes corporate data in its scope. It does not by itself settle the permitted use of this public filing workflow. No automated collection, bulk retention, redistribution or source-specific adapter is authorized by this revision. Those remain gated on a representative export and confirmed usage terms.
+
+This amendment adds no scoring logic, runtime publisher, broker behavior, GOW actionability or LIVE execution.
