@@ -114,9 +114,11 @@ def build_mapping_review_template(
                         if column["content_profile"]
                         else None
                     ),
+                    "content_profile": column["content_profile"],
                     "content_consistency": column["content_consistency"],
                     "promotion_status": column["promotion_status"],
                     "unresolved_metadata": column["unresolved_metadata"],
+                    "reason": column["reason"],
                 },
                 "proposed_mapping": {
                     "canonical_field": canonical,
@@ -140,7 +142,7 @@ def build_mapping_review_template(
                     "status": (
                         "UNVERIFIED_REVIEW_REQUIRED"
                         if candidate
-                        else "DISCOVERY_ONLY"
+                        else column["promotion_status"]
                     ),
                 },
                 "review": {
