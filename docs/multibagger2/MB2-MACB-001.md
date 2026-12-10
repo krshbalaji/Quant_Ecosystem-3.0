@@ -1134,3 +1134,19 @@ read_screener_csv no longer defaults a file to screener.in. Every import must su
 The mixed-alias synthetic mapping smoke run still passes with nine headers represented, three unverified mapping candidates and no publishable records. A signature check confirmed that source_id is required and keyword-only.
 
 This change prevents silent source attribution. It does not resolve the usage-rights question in Revision 2.5 or authorize importing, retaining or publishing a real Screener export.
+---
+
+## Revision 2.7 — Read-Only Mapping Report CLI
+
+**Revision date:** 2026-12-10  
+**Status:** A local command reports content-based column discovery and unverified mapping candidates. It does not apply mappings or create evidence records.
+
+Run from the repository root in PowerShell:
+
+```powershell
+python -m quant_ecosystem.adapters.screener_mapping_cli --csv .\docs\multibagger2\fixtures\mb2_synthetic_screener_export.csv --source-id "synthetic://mb2-fixture" --mapping-version "synthetic-review-1" --output .\mb2_mapping_report.json
+```
+
+The command requires both the CSV path and explicit source_id. The source ID is caller-supplied provenance; it does not verify source truth or usage rights. The JSON report includes exact headers, cell-content profiles, unresolved fields and candidate mapping metadata, but no raw cell values. Mapping candidates remain unverified, evidence_records_created is zero, automatic_mapping_applied is false and publishable is false. The output report is local and must not be committed when it contains details from a real export.
+
+A smoke run against the synthetic fixture represented all nine columns, reported three unverified mapping candidates and emitted no raw cell values. This verifies the report path only; the fixture is not a real Screener source sample.
