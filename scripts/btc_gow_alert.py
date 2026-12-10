@@ -402,7 +402,11 @@ def _notification_type(
     entered, cleared = market_events(world_signature, state.get("world_alert_signature"))
     if entered or cleared:
         return "MARKET_MOVE"
-    if force or state.get("notified_states") != states:
+    if force:
+        return "MARKET_STATE"
+    if not state.get("last_sent_at"):
+        return "HEARTBEAT"
+    if state.get("notified_states") != states:
         return "MARKET_STATE"
     previous_price = float(state.get("last_observed_price", 0) or 0)
     if previous_price > 0:
