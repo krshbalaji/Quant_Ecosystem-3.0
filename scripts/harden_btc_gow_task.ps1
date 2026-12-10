@@ -1,6 +1,6 @@
 # Harden the existing QE3 GOW task against laptop power transitions.
 # This script preserves the registered action, trigger, principal, and task name.
-# It changes only battery eligibility/stop behaviour and missed-run recovery.
+# It changes battery eligibility/stop behaviour, missed-run recovery, and the run-time cap.
 
 [CmdletBinding()]
 param(
