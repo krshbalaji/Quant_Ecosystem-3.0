@@ -447,6 +447,8 @@ def _build_market_detail(
             "label": item.get("label", symbol),
             "category": item.get("category", "custom"),
             "move_pct": float(item["move_pct"]),
+            "price": item.get("price"),
+            "bar_end_utc": item.get("bar_end_utc"),
             "threshold_pct": float(threshold),
             "age_minutes": round(float(age_hours) * 60) if isinstance(age_hours, (int, float)) else None,
             "status": item.get("status", "unknown"),
