@@ -162,15 +162,40 @@ class TelegramController:
                 role = self._role_for_actor(actor_id)
                 self._active_role = role
                 self.watchdog.mark_callback()
+                is_gow_callback = str(data).lower().startswith("gow:")
                 result = self.handle_command(data, actor_id=actor_id)
-                self._answer_callback(callback.get("id", ""), result)
-                self.update_dashboard(role=role)
+                if is_gow_callback:
+                    action = str(data).split(":", 2)[1].lower() if len(str(data).split(":")) == 3 else ""
+                    if action == "ack":
+                        if result == "GOW alert acknowledged.":
+                            feedback = "Acknowledged"
+                        else:
+                            feedback = "Acknowledgement failed"
+                            if result:
+                                self.send_message(result)
+                        self._answer_callback(callback.get("id", ""), feedback)
+                    else:
+                        delivered = bool(result) and bool(self.send_message(result))
+                        if (
+                            str(result).startswith("Invalid GOW")
+                            or "unavailable" in str(result).lower()
+                            or "could not be read" in str(result).lower()
+                        ):
+                            feedback = "Details unavailable"
+                        elif delivered:
+                            feedback = "Explanation sent"
+                        else:
+                            feedback = "Explanation delivery failed"
+                        self._answer_callback(callback.get("id", ""), feedback)
+                else:
+                    self._answer_callback(callback.get("id", ""), result)
+                    self.update_dashboard(role=role)
                 self.audit.log(
                     actor_id=actor_id,
                     role=role,
                     action=data,
                     result=result,
-                    page=self._current_page,
+                    page="gow" if is_gow_callback else self._current_page,
                     chat_id=chat_id,
                 )
                 actions.append((f"button:{data}", result))
@@ -204,10 +229,15 @@ class TelegramController:
         return actions
 
     def handle_command(self, command, actor_id=""):
+        normalized = str(command or "").strip().lower().lstrip("/")
+        if normalized.startswith("gow:"):
+            # GOW explanations are read-only and deliberately bypass the trading router.
+            from quant_ecosystem.notifications.gow_alert_details import handle_gow_callback
+            return handle_gow_callback(normalized, actor_id=actor_id)
+
         if not self.router:
             return "Router not attached."
 
-        normalized = command.strip().lower().lstrip("/")
         if "@" in normalized:
             normalized = normalized.split("@", 1)[0]
         role = self._role_for_actor(actor_id)

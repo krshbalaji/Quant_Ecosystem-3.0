@@ -33,7 +33,8 @@ IST = ZoneInfo("Asia/Kolkata")
 
 sys.path.insert(0, str(REPO_ROOT))
 load_dotenv(REPO_ROOT / ".env", override=False)
-from scripts.global_market_watch import alert_signature, fetch_world_watch, format_world_watch
+from scripts.global_market_watch import alert_signature, category_threshold, fetch_world_watch, format_world_watch, market_events
+from quant_ecosystem.notifications.gow_alert_details import build_inline_keyboard, format_opportunity_message, new_alert_id, save_alert_detail
 if not os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_TOKEN"):
     os.environ["TELEGRAM_BOT_TOKEN"] = os.environ["TELEGRAM_TOKEN"]
 
@@ -54,13 +55,16 @@ class TelegramAlertSender:
     def enabled(self) -> bool:
         return bool(self._token and self._chat_id)
 
-    def send(self, message: str) -> bool:
+    def send(self, message: str, reply_markup: dict[str, Any] | None = None) -> bool:
         if not self.enabled():
             return False
+        payload = {"chat_id": self._chat_id, "text": message}
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
         try:
             response = requests.post(
                 f"https://api.telegram.org/bot{self._token}/sendMessage",
-                json={"chat_id": self._chat_id, "text": message},
+                json=payload,
                 timeout=12,
             )
         except requests.RequestException:
@@ -73,6 +77,21 @@ class TelegramAlertSender:
             return response.json().get("ok") is True
         except (AttributeError, ValueError):
             return False
+
+    def send_opportunity(self, detail: dict[str, Any]) -> bool:
+        """Send a pre-qualified, complete, read-only opportunity with detail buttons."""
+        if not self.enabled():
+            return False
+        payload = dict(detail)
+        alert_id = str(payload.get("alert_id") or new_alert_id())
+        payload["alert_id"] = alert_id
+        payload["alert_type"] = "OPPORTUNITY"
+        message = format_opportunity_message(payload)
+        save_alert_detail(alert_id, payload)
+        return self.send(
+            message,
+            reply_markup=build_inline_keyboard(alert_id, "OPPORTUNITY"),
+        )
 
 
 def _setting(name: str, default: float) -> float:
@@ -369,6 +388,176 @@ def format_message(
     )
 
 
+
+def _notification_type(
+    snapshot: dict[str, Any],
+    states: dict[str, str],
+    world_signature: dict[str, str],
+    state: dict[str, Any],
+    recovering: bool = False,
+    force: bool = False,
+) -> str:
+    if recovering:
+        return "DATA_RECOVERY"
+    entered, cleared = market_events(world_signature, state.get("world_alert_signature"))
+    if entered or cleared:
+        return "MARKET_MOVE"
+    if force:
+        return "MARKET_STATE"
+    if not state.get("last_sent_at"):
+        return "HEARTBEAT"
+    if state.get("notified_states") != states:
+        return "MARKET_STATE"
+    previous_price = float(state.get("last_observed_price", 0) or 0)
+    if previous_price > 0:
+        price_move = abs(snapshot["global_price_usd"] / previous_price - 1) * 100
+        if price_move >= 2.5:
+            return "MARKET_STATE"
+    previous_premium = state.get("last_observed_premium")
+    if snapshot["premium_pct"] is not None and previous_premium is not None:
+        if abs(snapshot["premium_pct"] - float(previous_premium)) >= 2.5:
+            return "MARKET_STATE"
+    if state.get("world_alert_signature") != world_signature:
+        return "MARKET_STATE"
+    return "HEARTBEAT"
+
+
+def _build_market_detail(
+    alert_id: str,
+    alert_type: str,
+    snapshot: dict[str, Any],
+    states: dict[str, str],
+    world_watch: dict[str, Any],
+    world_signature: dict[str, str],
+    previous_world_signature: dict[str, str] | None,
+) -> dict[str, Any]:
+    items = world_watch.get("items", [])
+    by_symbol = {item.get("symbol"): item for item in items if isinstance(item, dict)}
+    triggered = []
+    for symbol in world_signature:
+        if symbol == "feed":
+            continue
+        item = by_symbol.get(symbol)
+        if not item or item.get("move_pct") is None:
+            continue
+        threshold = category_threshold(item.get("category", "custom"), _setting)
+        age_hours = item.get("age_hours")
+        triggered.append({
+            "symbol": symbol,
+            "label": item.get("label", symbol),
+            "category": item.get("category", "custom"),
+            "move_pct": float(item["move_pct"]),
+            "price": item.get("price"),
+            "bar_end_utc": item.get("bar_end_utc"),
+            "threshold_pct": float(threshold),
+            "age_minutes": round(float(age_hours) * 60) if isinstance(age_hours, (int, float)) else None,
+            "status": item.get("status", "unknown"),
+        })
+    entered, cleared = market_events(world_signature, previous_world_signature)
+    cleared_labels = [by_symbol.get(symbol, {}).get("label", symbol) for symbol in cleared]
+    reclaim = _setting("GOW_BTC_RECLAIM_USD", 45000.0)
+    breakdown = _setting("GOW_BTC_BREAKDOWN_USD", 42700.0)
+    book = snapshot.get("local_book")
+    usable = sum(item.get("move_pct") is not None for item in items)
+    active = sum(item.get("status") == "active" for item in items)
+    return {
+        "alert_id": alert_id,
+        "alert_type": alert_type,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "triggered_moves": triggered,
+        "entered_symbols": entered,
+        "cleared_moves": cleared_labels,
+        "btc": {
+            "price_usd": snapshot.get("global_price_usd"),
+            "hour_change_pct": snapshot.get("hour_change_pct"),
+            "four_hour_close_usd": snapshot.get("four_hour_close_usd"),
+            "four_hour_close_time_ms": snapshot.get("four_hour_close_time_ms"),
+            "price_zone": states.get("price_zone"),
+            "reclaim_usd": reclaim,
+            "breakdown_usd": breakdown,
+        },
+        "venue": {
+            "status": "available" if book else "unavailable",
+            "reason": snapshot.get("venue_error") or ("Valid CoinSwitch order book received" if book else "No CoinSwitch order book snapshot"),
+            "spread_pct": book.get("spread_pct") if book else None,
+            "premium_pct": snapshot.get("premium_pct"),
+            "spread_zone": states.get("spread_zone"),
+            "premium_zone": states.get("premium_zone"),
+        },
+        "world_watch": {
+            "configured_count": world_watch.get("configured_count", len(items)),
+            "usable_count": usable,
+            "active_count": active,
+        },
+    }
+
+
+def _format_notification_message(
+    alert_type: str,
+    snapshot: dict[str, Any],
+    states: dict[str, str],
+    detail: dict[str, Any] | None,
+) -> str:
+    now_local = datetime.now(IST).strftime("%Y-%m-%d %H:%M IST")
+    reclaim = _setting("GOW_BTC_RECLAIM_USD", 45000.0)
+    breakdown = _setting("GOW_BTC_BREAKDOWN_USD", 42700.0)
+    book = snapshot.get("local_book")
+    world = (detail or {}).get("world_watch", {})
+    configured = world.get("configured_count", 0)
+    usable = world.get("usable_count", 0)
+    active = world.get("active_count", 0)
+    moves = (detail or {}).get("triggered_moves", [])
+    cleared = (detail or {}).get("cleared_moves", [])
+
+    if alert_type == "HEARTBEAT":
+        heading = "🟢 QE3 GOW · HEARTBEAT"
+    elif alert_type == "DATA_RECOVERY":
+        heading = "🟢 QE3 GOW · DATA FEED RECOVERED"
+    elif alert_type == "MARKET_MOVE":
+        heading = "🌍 QE3 GOW · MARKET MOVE"
+    else:
+        heading = "🌍 QE3 GOW · MARKET UPDATE"
+
+    lines = [f"{heading} · {now_local}"]
+
+    # Put the event that caused the notification first; keep the first screen
+    # short enough to understand without opening a long global-market report.
+    if moves:
+        for item in moves[:3]:
+            lines.append(
+                f"⚡ {item['label']} {item['move_pct']:+.2f}% "
+                f"(threshold {item['threshold_pct']:g}%)"
+            )
+    elif alert_type == "HEARTBEAT":
+        lines.append("No new global threshold-crossing move.")
+    else:
+        lines.append("No new global threshold-crossing move in this update.")
+
+    if cleared:
+        lines.append("Cleared: " + ", ".join(cleared[:4]))
+
+    lines.extend([
+        f"BTC/USDT ${snapshot['global_price_usd']:,.2f} · 1H {snapshot['hour_change_pct']:+.2f}%",
+        f"BTC 4H close ${snapshot['four_hour_close_usd']:,.2f} · {states['price_zone']}",
+        f"BTC 4H levels: reclaim ${reclaim:,.0f} / breakdown ${breakdown:,.0f}",
+    ])
+
+    if book:
+        lines.append(f"BTC/INR venue spread {book['spread_pct']:.2f}% ({states['spread_zone']})")
+    else:
+        lines.append("BTC/INR venue data: UNAVAILABLE")
+
+    if configured:
+        lines.append(f"Global watch: {usable}/{configured} usable · {active} active")
+
+    if alert_type in {"MARKET_MOVE", "MARKET_STATE"}:
+        lines.append("Market observation only · not a qualified trade setup.")
+    else:
+        lines.append("No qualified trade setup generated by this watcher.")
+
+    lines.append("Read-only · no order placed.")
+    return "\n".join(lines)
+
 def _load_state() -> dict[str, Any]:
     try:
         raw = STATE_PATH.read_text(encoding="utf-8")
@@ -514,7 +703,7 @@ def _run_scan(args: argparse.Namespace) -> int:
     except Exception:
         logging.exception("GOW scan could not complete because of an unexpected internal error")
         if not args.dry_run and notifier.enabled() and state.get("last_error") != "unexpected_internal_error":
-            if notifier.send(f"QE3 BTC GOW data warning · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
+            if notifier.send(f"QE3 GOW SYSTEM ERROR · {datetime.now(IST):%Y-%m-%d %H:%M IST}\nUnexpected internal error. Check the local GOW log. No order was placed."):
                 state["last_error"] = "unexpected_internal_error"
                 _save_state(state)
         return 1
@@ -533,16 +722,40 @@ def _run_scan(args: argparse.Namespace) -> int:
     recovering = bool(state.get("last_error"))
     should_send = args.force or recovering or _should_notify(snapshot, states, world_signature, state)
     if should_send:
-        message = format_message(snapshot, states, world_watch, world_signature, state.get("world_alert_signature"), startup=not bool(state.get("last_sent_at")))
+        alert_type = _notification_type(
+            snapshot, states, world_signature, state,
+            recovering=recovering, force=args.force,
+        )
+        alert_id = new_alert_id()
+        detail = _build_market_detail(
+            alert_id=alert_id,
+            alert_type=alert_type,
+            snapshot=snapshot,
+            states=states,
+            world_watch=world_watch,
+            world_signature=world_signature,
+            previous_world_signature=state.get("world_alert_signature"),
+        )
+        reply_markup = None
+        if alert_type in {"MARKET_MOVE", "MARKET_STATE"}:
+            try:
+                save_alert_detail(alert_id, detail)
+            except (OSError, TypeError, ValueError):
+                logging.exception("GOW alert detail could not be saved; interactive alert not sent")
+                return 1
+            reply_markup = build_inline_keyboard(alert_id, alert_type)
+
+        message = _format_notification_message(alert_type, snapshot, states, detail)
         if recovering:
             message = "GOW data feed recovered.\n" + message
-        if not notifier.send(message):
+        if not notifier.send(message, reply_markup=reply_markup):
             logging.error("Telegram delivery failed; will retry on the next scheduled scan")
             return 1
         state["last_sent_at"] = datetime.now(timezone.utc).isoformat()
         state["notified_states"] = states
         state.pop("last_error", None)
         logging.info("Telegram GOW alert delivered")
+        logging.info("GOW notification type=%s alert_id=%s", alert_type, alert_id if reply_markup else "none")
     else:
         logging.info("Scan complete; no material alert change")
 

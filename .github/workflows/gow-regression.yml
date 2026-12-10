@@ -1,0 +1,46 @@
+name: GOW focused regression
+
+on:
+  push:
+    branches:
+      - feature/gow-glanceable-alerts
+  pull_request:
+    branches:
+      - gow-b01-hardening
+    paths:
+      - "scripts/btc_gow_alert.py"
+      - "scripts/global_market_watch.py"
+      - "quant_ecosystem/notifications/gow_alert_details.py"
+      - "quant_ecosystem/control/telegram_controller.py"
+      - "tests/test_gow_*.py"
+      - "scripts/harden_btc_gow_task.ps1"
+
+permissions:
+  contents: read
+
+jobs:
+  gow-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install focused GOW test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest requests python-dotenv filelock pandas yfinance
+
+      - name: Run GOW regression suite
+        run: |
+          python -m pytest \
+            tests/test_gow_btc_alert.py \
+            tests/test_gow_global_market_watch.py \
+            tests/test_gow_alert_details.py \
+            -q

@@ -37,3 +37,36 @@ The Windows laptop must be awake and the user signed in. The existing hourly tas
 Binance public BTC/USDT data supports the BTC price and candle alerts. CoinSwitch order-book spread and local premium are included only when the public market-data stream provides a valid snapshot; otherwise the alert marks those metrics unavailable. The world watch uses public Yahoo Finance hourly bars. Availability and delays vary by instrument and market session; each move includes its bar age, closed/aged markets are excluded from threshold alerts, and unavailable symbols are listed in the Telegram report.
 
 The watcher is an interim read-only alert surface until QE3's deployed global market organism replaces or directly owns the service. It is not an execution signal and never places an order.
+
+## Glanceable Telegram alerts and one-click explanations
+
+Production Telegram notifications use a compact first-screen format. The full global report remains available from `--dry-run` for diagnostics.
+
+- **MARKET MOVE / MARKET UPDATE:** shows the triggered benchmark move(s), BTC context, global-watch coverage, and any CoinSwitch execution-data limitation. It is explicitly labelled as a market observation, not a qualified trade setup.
+- **HEARTBEAT:** brief monitoring status; it does not repeat the full world-market table.
+- **DATA WARNING / DATA RECOVERY:** separate operational messages.
+- **OPPORTUNITY:** reserved for a complete, explicitly qualified opportunity payload. The sender rejects payloads unless `qualified=true` and the symbol, direction, timeframe, setup, entry zone, stop-loss, targets, risk/reward, and confidence are present.
+
+Market-move cards expose read-only buttons: **WHY THIS MOVE**, **CHART & LEVELS**, **RISK & INVALIDATION**, and **ACKNOWLEDGE**.
+
+Qualified-opportunity cards expose the agreed five actions: **WHY THIS TRADE**, **POSITION DETAILS**, **CHART & LEVELS**, **RISK & INVALIDATION**, and **ACKNOWLEDGE**. Explanation callbacks resolve the saved `alert_id` under `state/gow_alert_details/`. They do not call the trading router, create execution candidates, or submit orders. Acknowledgements are timestamped in the saved detail record.
+
+The callback path extends the existing `TelegramController`; it does not start a second bot, poller, or controller. The existing QE3 TelegramController/MasterOrchestrator runtime must be active to consume button callbacks. The scheduled GOW watcher only sends the alert card.
+
+The current BTC/global watcher generates market observations and heartbeat messages. It does not fabricate trade plans. The `TelegramAlertSender.send_opportunity()` interface is ready for a future qualification producer, but it is intentionally not wired to the broader scanner until that producer supplies validated trade levels and risk details.
+
+## Existing task power-transition hardening
+
+After reviewing the Task Scheduler Operational log, the existing task was found to stop when the laptop switched to battery power and to have missed-run recovery disabled. Back up and harden the existing task without replacing its action or hourly trigger:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\harden_btc_gow_task.ps1
+```
+
+The script exports the current task XML, enables battery operation, prevents a battery transition from stopping an in-flight scan, enables start-when-available recovery, preserves the existing action/hourly trigger/principal and no-overlap policy, and caps an individual run at 15 minutes so a stuck process cannot block later hourly scans.
+
+Run the expanded focused regression suite with:
+
+```powershell
+python -m pytest tests/test_gow_btc_alert.py tests/test_gow_global_market_watch.py tests/test_gow_alert_details.py -q
+```
