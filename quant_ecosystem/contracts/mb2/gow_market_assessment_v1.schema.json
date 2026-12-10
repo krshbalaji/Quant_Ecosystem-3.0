@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qe3:gow:market-assessment:v1",
+  "title": "GOW Market Assessment v1",
+  "description": "Market-only assessment for an MB2 opportunity. It does not alter the MB2 thesis or authorize execution.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "assessment_id",
+    "opportunity_id",
+    "company_id",
+    "instrument",
+    "assessed_at",
+    "market_data_as_of",
+    "gow_engine_version",
+    "configuration_version",
+    "assessment_state",
+    "market_regime",
+    "timing_state",
+    "liquidity",
+    "volatility",
+    "instrument_constraints",
+    "missing_or_stale_inputs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "gow.market-assessment.v1"
+    },
+    "assessment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "opportunity_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "company_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "instrument": {
+      "type": "object",
+      "required": [
+        "instrument_id",
+        "symbol",
+        "exchange"
+      ],
+      "properties": {
+        "instrument_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exchange": {
+          "type": "string",
+          "minLength": 1
+        },
+        "asset_type": {
+          "type": "string"
+        }
+      }
+    },
+    "assessed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "market_data_as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "gow_engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "configuration_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assessment_state": {
+      "enum": [
+        "ASSESSED",
+        "NOT_ACTIONABLE",
+        "DEGRADED",
+        "STALE",
+        "REJECTED"
+      ]
+    },
+    "market_regime": {
+      "$ref": "#/$defs/observation"
+    },
+    "timing_state": {
+      "$ref": "#/$defs/observation"
+    },
+    "liquidity": {
+      "$ref": "#/$defs/measurement"
+    },
+    "volatility": {
+      "$ref": "#/$defs/measurement"
+    },
+    "instrument_constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "constraint_type",
+          "status"
+        ],
+        "properties": {
+          "constraint_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "missing_or_stale_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "field",
+          "status"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "MISSING",
+              "STALE",
+              "UNKNOWN"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "observation": {
+      "type": "object",
+      "required": [
+        "value",
+        "state",
+        "as_of",
+        "evidence_refs"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "AVAILABLE",
+            "STALE",
+            "MISSING",
+            "DEGRADED",
+            "UNKNOWN"
+          ]
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit",
+        "state",
+        "as_of",
+        "evidence_refs"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "AVAILABLE",
+            "STALE",
+            "MISSING",
+            "DEGRADED",
+            "UNKNOWN"
+          ]
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}
