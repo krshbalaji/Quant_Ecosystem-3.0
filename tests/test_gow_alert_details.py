@@ -94,6 +94,8 @@ def test_market_move_detail_round_trip_and_explanation(monkeypatch, tmp_path):
     assert "Silver" in explanation
     assert "-3.50%" in explanation
     assert "not a qualified trade setup" in explanation
+    chart = details.handle_gow_callback(f"gow:chart:{detail['alert_id']}")
+    assert "does not provide chart drawings or support/resistance" in chart
 
 
 def test_market_move_does_not_expose_position_action(monkeypatch, tmp_path):
@@ -212,7 +214,7 @@ def test_compact_market_move_message_is_glanceable_and_not_a_trade_signal():
 
     assert "GOW · MARKET MOVE" in message
     assert "Silver -3.50%" in message
-    assert "CoinSwitch BTC/INR execution data: UNAVAILABLE" in message
+    assert "BTC/INR venue data: UNAVAILABLE" in message
     assert "not a qualified trade setup" in message
     assert "31/31 usable" in message
     assert "Read-only · no order placed." in message
