@@ -1236,7 +1236,9 @@ The draft-state smoke check reported:
 | Evidence records created | 0 |
 | Publishable | false |
 
-This verifies validation of the untouched pending template. With `--require-complete`, the same 14-pending template returned exit code 1 as expected, refusing to report the review as complete. A completed human review and required-metadata resolution have not been exercised.
+This verifies validation of the untouched pending template. With `--require-complete`, the same 14-pending template returned exit code 1 as expected, refusing to report the review as complete.
+
+A second synthetic copy marked all 14 columns `DEFER` with a synthetic-only reviewer identity and rationale. It reported `schema_valid=true`, `review_complete=true`, 14 deferred decisions, zero pending decisions, no runtime mapping, zero evidence records and `publishable=false`. This exercised the complete-state path without approving a mapping. `APPROVE`/`REVISE` decisions and required-metadata resolution remain untested.
 
 
 Validation is structural and review-workflow only. It does not decide whether a mapping is factually correct, apply mappings to CSV rows, create evidence, verify sources or usage rights, or make a record publishable. The validator never rewrites the review template.
