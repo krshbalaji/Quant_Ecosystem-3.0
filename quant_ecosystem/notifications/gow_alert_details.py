@@ -154,7 +154,8 @@ def validate_opportunity_detail(detail: dict[str, Any]) -> None:
     if not isinstance(detail, dict) or detail.get("qualified") is not True:
         raise ValueError("GOW opportunity alert requires qualified=true")
     required = ("symbol", "direction", "timeframe", "setup", "entry_zone",
-                "stop_loss", "targets", "risk_reward", "confidence")
+                "stop_loss", "targets", "risk_reward", "confidence",
+                "invalidation", "reasons")
     missing = [key for key in required if detail.get(key) in (None, "", [])]
     if missing:
         raise ValueError("GOW opportunity detail is incomplete: " + ", ".join(missing))
@@ -162,6 +163,17 @@ def validate_opportunity_detail(detail: dict[str, Any]) -> None:
         raise ValueError("GOW opportunity direction must be LONG or SHORT")
     if not isinstance(detail["targets"], list) or not detail["targets"]:
         raise ValueError("GOW opportunity requires at least one target")
+    if not isinstance(detail["reasons"], list) or not detail["reasons"]:
+        raise ValueError("GOW opportunity requires qualification reasons")
+    try:
+        risk_reward = float(detail["risk_reward"])
+        confidence = float(detail["confidence"])
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("GOW opportunity risk/reward and confidence must be numeric") from exc
+    if not math.isfinite(risk_reward) or risk_reward <= 0:
+        raise ValueError("GOW opportunity risk/reward must be finite and positive")
+    if not math.isfinite(confidence) or not 0 < confidence <= 100:
+        raise ValueError("GOW opportunity confidence must be between 0 and 100")
 
 
 def format_opportunity_message(detail: dict[str, Any]) -> str:
