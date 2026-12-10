@@ -1207,3 +1207,21 @@ The user-run smoke check created and parsed the template with these results:
 This verifies template generation and its initial safety state for the synthetic fixture. The template contains no cell values and is not executable: editing it does not apply mappings, create evidence records or make data publishable. No runtime consumer or approval validator exists; edited decisions remain external until a separate, explicitly approved implementation defines those controls.
 
 This source-neutral review scaffold does not change the production-source gate. Source usage rights and a representative export are still required before a source-specific adapter or production mapping can be considered.
+
+
+---
+
+## Revision 2.10 — Review Template Validation Only
+
+**Revision date:** 2026-12-10  
+**Status:** A local, validation-only CLI checks a human-edited mapping review template. A smoke run is pending.
+
+Run from the repository root to validate the current template:
+
+```powershell
+python -m quant_ecosystem.adapters.screener_mapping_review_cli --template .\mb2_mapping_review_template.json --output .\mb2_mapping_review_validation.json
+```
+
+The validator checks the template type/version, unique column indexes and headers, allowed decisions, reviewer identity/time/rationale for final decisions, required metadata for approved/revised mappings, and the template's non-publishing safety flags. It reports schema validity, pending decision count and review completeness. Add `--require-complete` to return a non-zero exit code while any decision remains pending.
+
+Validation is structural and review-workflow only. It does not decide whether a mapping is factually correct, apply mappings to CSV rows, create evidence, verify sources or usage rights, or make a record publishable. The validator never rewrites the review template.
