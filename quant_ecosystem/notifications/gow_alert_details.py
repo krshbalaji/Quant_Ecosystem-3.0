@@ -218,13 +218,27 @@ def format_explanation(action: str, detail: dict[str, Any]) -> str:
         if action == "chart":
             lines = [
                 "GOW · CHART & LEVELS",
+                "Benchmark source: indicative hourly bars; this feed does not provide chart drawings or support/resistance.",
+                "Triggered benchmark context:",
+            ]
+            for item in detail.get("triggered_moves", [])[:6]:
+                if not isinstance(item, dict):
+                    continue
+                bar_time = _display(item.get("bar_end_utc"), "bar timestamp unavailable")
+                age = item.get("age_minutes")
+                age_text = f" · age {int(age)}m" if isinstance(age, (int, float)) else ""
+                lines.append(
+                    f"• {_display(item.get('label'))}: {_number(item.get('move_pct'))}% "
+                    f"· last bar {_display(item.get('price'))} · ended {bar_time}{age_text}"
+                )
+            if not detail.get("triggered_moves"):
+                lines.append("• No active benchmark move stored.")
+            lines.extend([
                 f"BTC/USDT: ${_number(btc.get('price_usd'))}",
                 f"Last closed 4H: ${_number(btc.get('four_hour_close_usd'))}",
                 f"4H reclaim: ${_number(btc.get('reclaim_usd'))}",
                 f"4H breakdown: ${_number(btc.get('breakdown_usd'))}",
-                "Triggered market moves:",
-                *_market_moves(detail),
-            ]
+            ])
             return "\n".join(lines)
         if action == "risk":
             venue_status = _display(venue.get("status"), "Not checked")
