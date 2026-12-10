@@ -63,7 +63,7 @@ After reviewing the Task Scheduler Operational log, the existing task was found 
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\harden_btc_gow_task.ps1
 ```
 
-The script exports the current task XML, enables battery operation, prevents a battery transition from stopping an in-flight scan, enables start-when-available recovery, and preserves the existing no-overlap policy and all other task settings.
+The script exports the current task XML, enables battery operation, prevents a battery transition from stopping an in-flight scan, enables start-when-available recovery, preserves the existing action/hourly trigger/principal and no-overlap policy, and caps an individual run at 15 minutes so a stuck process cannot block later hourly scans.
 
 Run the expanded focused regression suite with:
 
