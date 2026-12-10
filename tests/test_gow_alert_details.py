@@ -236,3 +236,67 @@ def test_notification_type_separates_market_move_and_heartbeat():
     assert _notification_type(snapshot, states, world_signature, previous) == "MARKET_MOVE"
     previous["world_alert_signature"] = world_signature
     assert _notification_type(snapshot, states, world_signature, previous) == "HEARTBEAT"
+
+
+
+def test_first_scan_without_threshold_crossing_is_a_heartbeat():
+    snapshot = {"global_price_usd": 100.0, "hour_change_pct": 0.0, "premium_pct": None}
+    states = {"price_zone": "reclaimed"}
+    state = {"world_alert_signature": {"feed": "available"}}
+    assert _notification_type(
+        snapshot, states, {"feed": "available"}, state
+    ) == "HEARTBEAT"
+
+
+def test_opportunity_validation_rejects_non_finite_risk_reward():
+    detail = _opportunity_detail()
+    detail["risk_reward"] = float("nan")
+    with pytest.raises(ValueError, match="finite and positive"):
+        details.format_opportunity_message(detail)
+
+
+def test_controller_sends_explanation_without_touching_dashboard(monkeypatch, tmp_path):
+    monkeypatch.setattr(details, "DETAILS_DIR", tmp_path)
+    detail = _market_detail()
+    details.save_alert_detail(detail["alert_id"], detail)
+
+    class FakeWebhook:
+        def consume(self):
+            return [{
+                "callback_query": {
+                    "id": "callback-1",
+                    "data": f"gow:why_move:{detail['alert_id']}",
+                    "message": {"chat": {"id": "123"}},
+                    "from": {"id": "123"},
+                }
+            }]
+
+    class FakeWatchdog:
+        def mark_callback(self):
+            pass
+
+    class FakeAudit:
+        def log(self, **_kwargs):
+            pass
+
+    controller = TelegramController.__new__(TelegramController)
+    controller._webhook_server = FakeWebhook()
+    controller._polling_fallback = False
+    controller._active_role = "viewer"
+    controller.router = None
+    controller.watchdog = FakeWatchdog()
+    controller.audit = FakeAudit()
+    controller._handle_incoming_chat = lambda _chat_id: None
+    controller._is_chat_allowed = lambda _chat_id, _actor_id: True
+    controller._role_for_actor = lambda _actor_id: "viewer"
+    sent = []
+    answered = []
+    controller.send_message = lambda message: sent.append(message) or True
+    controller._answer_callback = lambda callback_id, message: answered.append((callback_id, message))
+    controller.update_dashboard = lambda **_kwargs: pytest.fail("GOW explanation must not touch trading dashboard")
+
+    actions = controller.consume_webhook_events()
+    assert len(sent) == 1
+    assert "GOW · WHY THIS MOVE" in sent[0]
+    assert answered == [("callback-1", "Explanation sent")]
+    assert actions[0][0].startswith("button:gow:why_move:")
