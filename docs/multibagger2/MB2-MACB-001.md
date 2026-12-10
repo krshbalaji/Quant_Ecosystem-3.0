@@ -1173,3 +1173,21 @@ The fixture `docs/multibagger2/fixtures/mb2_synthetic_screener_content_stress.cs
 The `Unlabelled Basis`, `Unlabelled Metric` and `Unlabelled Period` columns were identified by their cell contents. Alternate metric labels such as `Turnover`, `Profit After Tax` and `Return on Net Worth` were identified. `Opaque Numeric` remained a numeric content type without a specific financial metric; numeric values alone do not establish whether a column is revenue, profit or another measure. `Mixed Metric Data` was flagged for review, and `Custom Memo` remained text content only.
 
 The run used synthetic values, caller-supplied source ID `synthetic://mb2-content-stress` and mapping label `synthetic-review-2`. The report is discovery-only: it includes no raw cell values, applies no automatic mapping, creates no evidence records and is not publishable. These results demonstrate the intended classification behavior for this fixture only; they do not establish source rights, validate real issuer data or approve production mappings.
+
+
+---
+
+## Revision 2.9 — Human Mapping Review Template
+
+**Revision date:** 2026-12-10  
+**Status:** The discovery CLI now has an optional human-review template output. A local smoke run of this option is pending.
+
+Run from the repository root to create the discovery report and a separate review scaffold:
+
+```powershell
+python -m quant_ecosystem.adapters.screener_mapping_cli --csv .\docs\multibagger2\fixtures\mb2_synthetic_screener_content_stress.csv --source-id "synthetic://mb2-content-stress" --mapping-version "synthetic-review-2" --output .\mb2_mapping_review_discovery.json --review-template-output .\mb2_mapping_review_template.json
+```
+
+The template carries each exact header, its redacted content profile, discovery reasons, unresolved metadata and any proposed mapping. Every reviewer decision starts as `PENDING`; the reviewer fields are blank. The output contains no cell values and is not an executable mapping. Editing it does not apply a mapping, create evidence records, or make data publishable. It has no runtime consumer or approval validator; all review decisions must remain external until a separate, explicitly approved implementation defines those controls.
+
+This source-neutral review scaffold does not change the production-source gate. Source usage rights and a representative export are still required before a source-specific adapter or production mapping can be considered.
