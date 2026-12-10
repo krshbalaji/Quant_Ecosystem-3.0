@@ -1,0 +1,5 @@
+Company,NSE Ticker,BSE Scrip,Business Sector,Revenue Growth FY2024-25 (%) Consolidated,Turnover FY2024-25 (INR crore) Consolidated,Profit After Tax FY2024-25 (INR crore) Standalone,Return on Net Worth FY2024-25 (%) Standalone,Unlabelled Basis,Unlabelled Metric,Unlabelled Period,Opaque Numeric,Mixed Metric Data,Custom Memo
+Synthetic Example Alpha,DUMMY-A1,900001,Industrials,12.5,1250,148,17.6,CONSOLIDATED,Revenue,FY2024-25,1250,12,alpha
+Synthetic Example Beta,DUMMY-B2,900002,Healthcare,14.2,1480,171,18.1,STANDALONE,PAT,Q1 FY2025,1480,check,beta
+Synthetic Example Gamma,DUMMY-C3,900003,Technology,9.8,1730,192,19.4,CONSOLIDATED,ROE,TTM,1730,15,gamma
+Synthetic Example Delta,DUMMY-D4,900004,Industrials,11.1,1980,210,20.0,STANDALONE,EBITDA,FY2023-24,1980,review,delta
