@@ -1054,3 +1054,30 @@ Phase 1 contract design may begin only after the user reviews and approves the f
 
 Until that approval is explicit, do not start Phase 1 implementation, change runtime modules, alter GOW, connect brokers, submit orders or enable LIVE execution. GOW continues independently and must not be blocked by MB2 Phase 0.
 
+
+---
+
+## Revision 2.3 — Phase 1 Contract Review Defaults
+
+**Revision date:** 2026-12-10  
+**Status:** Proposed defaults for architecture-owner review. This is contract design only; it does not authorize runtime implementation.
+
+The Phase 1 baseline in Revision 1.3 defines the ownership model and the opportunity, evidence, GOW and feedback payloads. The decisions below address its open items in §11 with conservative defaults. They are proposals, not approved production policy.
+
+| Open decision | Proposed default for review | Boundary retained |
+|---|---|---|
+| Company and instrument identifiers | Assign an opaque, immutable internal `company_id` to each issuer and a separate `instrument_id` to each listed security. Store external identifiers with a namespace, issuer/instrument scope and effective dates. Use exchange MIC plus local symbol as a listing key; retain ISIN as a security identifier where available. | Names and tickers alone never resolve an issuer. Corporate actions and symbol changes create effective-dated mappings; they do not change the issuer ID. |
+| Score scales, weights and thresholds | Keep conventional and structural scores independent. Each score carries its scale ID, method/configuration version, calculation time and input coverage. Missing required inputs yield an unavailable score with a reason, never zero. | Do not define a combined score, weights or promotion threshold until the method is validated on source-backed historical inputs and separately approved. |
+| Data freshness | Evaluate freshness by source and field under a versioned policy. Preserve observation, publication and retrieval times and report `CURRENT`, `STALE` or `UNKNOWN`. | No universal time-to-live is set before a data source, field cadence and publication lag are known. Stale or unknown evidence cannot silently qualify an opportunity for promotion. |
+| SSIE event taxonomy | Use a versioned event record with event ID/type, the source's raw label, status, affected entity/value-chain role, relevant times, evidence references and a stated impact path. Allow `OTHER` with the raw source label pending taxonomy review. | Keep the canonical CUO expansion and final event taxonomy open; do not infer event confirmation or company impact from a headline alone. |
+| Valuation representation | Store each scenario and metric explicitly, including metric name, value/range, currency, unit, as-of date, forecast horizon, method, assumptions and evidence references. Keep enterprise value, equity value and per-share value as distinct metrics. | No unlabeled numeric range or midpoint is treated as a target price, recommendation or verified fact. |
+| Schema evolution and replay | Treat `mb2.opportunity.v1` as the fixed current contract. Within v1, allow only additive optional fields that do not change existing meaning; use v2 for breaking changes. Keep the existing idempotency key and reject the same key with different content. | Set exact retention and replay durations only after legal, storage and operational requirements are settled. Preserve referenced evidence and revision history according to the approved retention policy. |
+| Review authority | Record actor ID, configured role, timestamp, reason and evidence references for each lifecycle transition. Require a human review record before promotion to `WATCHLIST` or `ACTIVE_THESIS`, and before reopening a terminal thesis. | Deployment owners must define the authorized roles and separation-of-duties rules; an automated score cannot stand in for the required review. |
+
+### Phase 1 exit review
+
+The architecture owner can accept or revise each proposed default above. Phase 1 exits only after approval of these defaults together with the existing module ownership and payload contracts, signal semantics, versioning/error/idempotency policy, and treatment of the remaining open decisions.
+
+A source-backed Phase 2 fundamentals adapter remains gated on an approved data source and usage terms, plus a representative export whose exact headers, units, reporting periods, consolidation basis and issuer identifiers can be verified. The synthetic CSV mapping run exercises column profiling only; it does not satisfy that evidence requirement.
+
+No scoring thresholds, production source mapping, runtime module, GOW integration or broker/live-execution behavior is introduced by this revision.
