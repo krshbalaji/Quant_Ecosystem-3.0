@@ -33,7 +33,8 @@ IST = ZoneInfo("Asia/Kolkata")
 
 sys.path.insert(0, str(REPO_ROOT))
 load_dotenv(REPO_ROOT / ".env", override=False)
-from scripts.global_market_watch import (\n    alert_signature, category_threshold, fetch_world_watch, format_world_watch, market_events,\n)\nfrom quant_ecosystem.notifications.gow_alert_details import (\n    build_inline_keyboard, format_opportunity_message, new_alert_id, save_alert_detail,\n)
+from scripts.global_market_watch import alert_signature, category_threshold, fetch_world_watch, format_world_watch, market_events
+from quant_ecosystem.notifications.gow_alert_details import build_inline_keyboard, format_opportunity_message, new_alert_id, save_alert_detail
 if not os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_TOKEN"):
     os.environ["TELEGRAM_BOT_TOKEN"] = os.environ["TELEGRAM_TOKEN"]
 
@@ -738,7 +739,7 @@ def _run_scan(args: argparse.Namespace) -> int:
 
         message = _format_notification_message(alert_type, snapshot, states, detail)
         if recovering:
-            message = "GOW data feed recovered.\\n" + message
+            message = "GOW data feed recovered.\n" + message
         if not notifier.send(message, reply_markup=reply_markup):
             logging.error("Telegram delivery failed; will retry on the next scheduled scan")
             return 1
