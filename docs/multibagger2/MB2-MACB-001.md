@@ -1299,3 +1299,22 @@ The existing evidence schema supports these fields without requiring them on old
 ### Source-use boundary
 
 NSE public filings remain the provisional source of record for reported company fundamentals. The [NSE Data Sharing & Usage Policy](https://betanseapi.nseindia.com/static/market-data/nse-data-policy) describes agreement-controlled handling and includes corporate data in scope; it does not settle automated use of the public filing pages for this workflow. No scraper, bulk retention, redistribution or production adapter is added. Those remain gated on confirmed usage terms and a representative permitted export.
+
+---
+
+## Revision 2.13 — Bounded V1 Scoring Source Recovery Check
+
+**Revision date:** 2026-12-11  
+**Status:** A bounded, repository-only check found no recoverable V1 scoring implementation in the identified MB2 source branches. This narrows the search result; it does not establish that no copy exists outside this repository.
+
+### Search scope and evidence
+
+- Inspected the tracked tree at `release/multibagger-source-stable` (head `12fb9be94902abb9d57fcd138033e93aa03f636f`) and `feature/multibagger-module-integration` (head `badf8c5d2696f31ab2777475df2242dcdfb64a02`). Both contain the same nine V1 CSV artifacts under `ELITE MULTIBAGGER AUTO-MODULE (v1.0)/multibagger_engine/data_files/`; neither contains Python scoring or ranking source under the V1 engine directory.
+- The V1 engine directory history in this repository resolves to the initial addition commit, `badf8c5d2696f31ab2777475df2242dcdfb64a02` (2026-04-29). Its V1 additions are CSV data files. The accompanying V2 additions are the small data-loader and market-data prototype already inventoried above; they do not recover the V1 scoring formula.
+- The repository also contains separately located QE3 score/rank modules. Their presence, without source history tying them to the V1 engine, is not evidence of the original V1 scoring logic and does not resolve this recovery question.
+
+### Phase 0 conclusion
+
+Within the inspected repository branches and V1 path history, the original V1 scoring source remains unrecovered. Historical score and signal outputs therefore remain observations, not a recoverable scoring specification. If no additional archive or repository location is identified, any future scoring engine must be rebuilt as an independent, source-backed MB2 capability with its assumptions documented; it must not be represented as a reconstruction of the unseen V1 formula.
+
+**Scope limit:** This check did not inspect other repositories, local archives outside the documented recovered directories, personal storage or backups. A newly identified location can be checked separately.
