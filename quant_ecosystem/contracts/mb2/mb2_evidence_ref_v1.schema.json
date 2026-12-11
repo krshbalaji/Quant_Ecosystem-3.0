@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qe3:mb2:evidence-ref:v1",
+  "title": "MB2 Evidence Reference v1",
+  "description": "Immutable, source-linked evidence metadata. It is not source-independent truth.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "claim",
+    "claim_kind",
+    "source",
+    "temporal",
+    "verification_status",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mb2.evidence-ref.v1"
+    },
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "company_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "affected_entity_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claim_kind": {
+      "enum": [
+        "REPORTED_FACT",
+        "MANAGEMENT_GUIDANCE",
+        "ANALYST_ESTIMATE",
+        "ENGINE_ESTIMATE",
+        "ASSUMPTION",
+        "UNVERIFIED"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "source_type"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "source_version": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "citation"
+          ]
+        },
+        {
+          "required": [
+            "artifact_locator"
+          ]
+        }
+      ]
+    },
+    "temporal": {
+      "type": "object",
+      "required": [
+        "retrieved_at"
+      ],
+      "properties": {
+        "published_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reporting_period": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "label"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "basis": {
+                  "enum": [
+                    "QUARTER",
+                    "FISCAL_YEAR",
+                    "TTM",
+                    "AS_OF_DATE",
+                    "OTHER",
+                    "HALF_YEAR"
+                  ]
+                },
+                "start_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end_date": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "properties": {
+        "data_class": {
+          "enum": [
+            "FINANCIAL",
+            "NON_FINANCIAL",
+            "TEXTUAL"
+          ]
+        },
+        "raw": {
+          "type": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "null",
+            "object",
+            "array"
+          ]
+        },
+        "normalized": {
+          "type": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "null"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consolidation_basis": {
+          "enum": [
+            "STANDALONE",
+            "CONSOLIDATED",
+            "UNKNOWN"
+          ]
+        },
+        "reporting_period": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assurance": {
+          "type": "object",
+          "description": "Source-reported assurance for this financial observation. This is distinct from MB2 verification_status.",
+          "properties": {
+            "audit_status": {
+              "type": "string",
+              "enum": [
+                "AUDITED",
+                "UNAUDITED",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Audit status as stated by the source."
+            },
+            "review_status": {
+              "type": "string",
+              "enum": [
+                "REVIEWED",
+                "NOT_REVIEWED",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Whether auditor review is stated by the source; review does not imply a full audit."
+            },
+            "review_type": {
+              "type": "string",
+              "enum": [
+                "LIMITED_REVIEW",
+                "OTHER_REVIEW",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Review type as stated by the source, when available."
+            },
+            "opinion_status": {
+              "type": "string",
+              "enum": [
+                "UNMODIFIED",
+                "QUALIFIED",
+                "ADVERSE",
+                "DISCLAIMER",
+                "OTHER",
+                "NOT_APPLICABLE",
+                "UNKNOWN"
+              ],
+              "description": "Auditor opinion status as stated by the source."
+            },
+            "opinion_text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source wording for an opinion or qualification when a normalized status is insufficient."
+            }
+          }
+        },
+        "accounting_framework": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accounting framework label as reported by the source; normalization is controlled by mapping_version."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data_class": {
+                "const": "FINANCIAL"
+              }
+            },
+            "required": [
+              "data_class"
+            ]
+          },
+          "then": {
+            "required": [
+              "currency",
+              "unit",
+              "reporting_period",
+              "consolidation_basis"
+            ]
+          }
+        }
+      ]
+    },
+    "verification_status": {
+      "enum": [
+        "VERIFIED",
+        "UNVERIFIED",
+        "CONFLICTED",
+        "REJECTED"
+      ]
+    },
+    "conflict_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "producer_version",
+        "recorded_at"
+      ],
+      "properties": {
+        "producer_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mapping_version": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "supersedes_evidence_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "company_id"
+      ]
+    },
+    {
+      "required": [
+        "affected_entity_ids"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Optional JSON Schema validation for MB2/GOW contract payloads
+jsonschema>=4.21,<5
