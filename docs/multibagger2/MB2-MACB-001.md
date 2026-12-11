@@ -1318,3 +1318,23 @@ NSE public filings remain the provisional source of record for reported company 
 Within the inspected repository branches and V1 path history, the original V1 scoring source remains unrecovered. Historical score and signal outputs therefore remain observations, not a recoverable scoring specification. If no additional archive or repository location is identified, any future scoring engine must be rebuilt as an independent, source-backed MB2 capability with its assumptions documented; it must not be represented as a reconstruction of the unseen V1 formula.
 
 **Scope limit:** This check did not inspect other repositories, local archives outside the documented recovered directories, personal storage or backups. A newly identified location can be checked separately.
+
+
+---
+
+## Revision 2.14 — NSE Public Filing Use Boundary
+
+**Revision date:** 2026-12-11  
+**Status:** Current official NSE materials were reviewed to refine the source-use gate. They do not establish permission for persistent MB2 ingestion or automated collection of public filing pages.
+
+### Official source evidence
+
+- NSE's [Terms of Use](https://www.nseindia.in/static/nse-terms-of-use) restrict copying, storing and reproducing website content and prohibit systematic or automated collection on or in relation to the site, including scraping, data mining, extraction and harvesting. The Terms mention an exception for content available for download in their aggregation clause; they do not specifically settle MB2's intended persistent storage, transformation or internal research use.
+- NSE's [Data Sharing & Usage Policy](https://nsearchives.nseindia.com/web/sites/default/files/inline-files/NSE_Data_Sharing&Usage_Policy.pdf) governs Market Data products shared with subscribers and defines corporate data transmitted by NSE or NSE Data within that scope. Subscriber agreements capture intended use and handling, and redistribution is subject to those agreements. This policy does not, by itself, decide the treatment of every public filing page.
+- NSE lists a [Paid Corporate Data product](https://www.nseindia.in/static/market-data/corporate-data-subscription) covering company fundamentals, corporate announcements and shareholding data. Its [Financial Results portal](https://www.nseindia.in/companies-listing/corporate-filings-financial-results) exposes CSV download and XBRL-to-Excel functions. The availability of those functions alone does not establish the rights MB2 needs for a persistent research dataset.
+
+### Engineering boundary
+
+For MB2, public filings may inform field names and schema design. Do not scrape, bulk-download, persist a corpus of filing values or redistribute NSE site content. Keep synthetic fixtures synthetic. The current local CSV staging tools do not fetch NSE pages and are not an authorization to ingest NSE content.
+
+Before building an NSE source-specific adapter or retaining filing values, obtain written permission or applicable source terms that cover the intended access method, storage, transformation and use. This is an engineering gate based on the published terms, not a legal determination. Until then, NSE source-use status remains unresolved and no production NSE importer is authorized.
