@@ -1,0 +1,31 @@
+# QE3 GOW — dedicated runtime manifest (PC-2 recovery)
+# Stage 2D-6: exact pins verified in the isolated Stage 2D-3 validation
+# environment (Python 3.11.4, venv_gow311) against the live GOW call sites:
+#   scripts/btc_gow_alert.py, scripts/global_market_watch.py
+#   quant_ecosystem/notifications/gow_alert_details.py (stdlib-only)
+# Full transitive resolution (38 packages) is frozen in the Stage 2D-3
+# evidence, not duplicated here: only direct GOW imports are declared.
+#
+# Direct imports (hard requirements):
+requests==2.34.2
+filelock==4.5.3
+python-dotenv==1.2.4
+# Lazy imports (loaded inside functions; still required at runtime):
+#   yfinance  — global_market_watch.fetch_world_watch (import inside function)
+#   socketio  — btc_gow_alert CoinSwitch order-book path (import inside function)
+yfinance==0.2.65
+python-socketio[client]==5.19.1
+# Windows has no system tz database; zoneinfo.ZoneInfo("Asia/Kolkata")
+# requires the tzdata package (btc_gow_alert.py top-level import).
+tzdata==2026.6
+#
+# NOT declared here (deliberately):
+# - pandas: transitive dependency via yfinance; GOW code imports no pandas
+#   directly. pip resolves it from yfinance. Tested resolutions: 3.1.2
+#   (Stage 2D-3 venv) and 2.3.3 (live system Python) — both pass the suites.
+# - pytest: validation/test-only, not a GOW runtime dependency.
+#
+# Do NOT use qe3-btc-gow-overlay/requirements-gow.txt (stale single-line
+# python-socketio pin inside a superseded overlay directory) and do NOT
+# use the root requirements.txt yfinance==1.3.0 pin for GOW: 1.3.0 was
+# never the live/tested version. Live and tested version is 0.2.65.
