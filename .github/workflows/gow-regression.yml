@@ -3,7 +3,7 @@ name: GOW focused regression
 on:
   push:
     branches:
-      - feature/gow-glanceable-alerts
+      - gow-b01-hardening
   pull_request:
     branches:
       - gow-b01-hardening
