@@ -323,6 +323,7 @@ def fetch_snapshot() -> dict[str, Any]:
         "four_hour_close_usd": four_hour[-1]["close"],
         "four_hour_close_time_ms": four_hour[-1]["close_time"],
         "hour_change_pct": hour_change_pct,
+        "one_hour_close_time_ms": latest_hour["close_time"],
         "local_book": local_book,
         "venue_error": venue_error,
         "premium_pct": premium_pct,
@@ -422,6 +423,184 @@ def _notification_type(
     return "HEARTBEAT"
 
 
+def _ms_to_iso(value: Any) -> str | None:
+    try:
+        stamp = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(stamp) or stamp <= 0:
+        return None
+    return datetime.fromtimestamp(stamp / 1000, tz=timezone.utc).isoformat()
+
+
+def _move_tier(move_pct: Any, threshold: Any) -> int:
+    try:
+        ratio = abs(float(move_pct)) / float(threshold)
+    except (TypeError, ValueError, OverflowError, ZeroDivisionError):
+        return 1
+    if not math.isfinite(ratio) or ratio <= 0:
+        return 1
+    return min(3, int(ratio) + 1)
+
+
+def _blank_symbol_record() -> dict[str, Any]:
+    return {
+        "member": False, "direction": None, "tier": 0,
+        "entered_at": None, "cleared_at": None,
+        "last_alerted_at": None, "last_alerted_direction": None, "last_alerted_tier": None,
+    }
+
+
+def _update_symbol_membership(
+    symbol_state: dict[str, Any],
+    world_signature: dict[str, str],
+    world_watch: dict[str, Any],
+    now_iso: str,
+) -> dict[str, set[str]]:
+    """Update durable per-symbol membership from this scan's observations.
+
+    Runs every scan, independent of whether an alert is sent or suppressed,
+    and must run before ``world_alert_signature`` is overwritten. Safeguards:
+    a whole-feed outage (``feed == "unavailable"``) changes nothing, and an
+    individual symbol with missing/invalid data (no usable ``move_pct``)
+    keeps its prior membership instead of being cleared. Entry/clear history
+    (``entered_at``/``cleared_at``) is written only here, never by cooldown.
+    """
+    events: dict[str, set[str]] = {"entered": set(), "cleared": set(), "reversal": set(), "escalation": set(), "reentry": set()}
+    if not isinstance(world_signature, dict) or world_signature.get("feed") == "unavailable":
+        return events
+    items = world_watch.get("items", []) if isinstance(world_watch, dict) else []
+    by_symbol = {item.get("symbol"): item for item in items if isinstance(item, dict)}
+    current = {symbol: direction for symbol, direction in world_signature.items() if symbol != "feed"}
+    for symbol, direction in current.items():
+        record = symbol_state.setdefault(symbol, _blank_symbol_record())
+        if not isinstance(record, dict):
+            record = _blank_symbol_record()
+            symbol_state[symbol] = record
+        was_member = record.get("member") is True
+        item = by_symbol.get(symbol)
+        if isinstance(item, dict) and item.get("move_pct") is not None:
+            try:
+                threshold = category_threshold(item.get("category", "custom"), _setting)
+            except (ValueError, MarketDataError):
+                threshold = None
+            tier = _move_tier(item["move_pct"], threshold) if threshold else (record.get("tier") if was_member else 1)
+        else:
+            tier = record.get("tier") if was_member else 1
+        if not isinstance(tier, int) or isinstance(tier, bool) or tier < 1:
+            tier = 1
+        if not was_member:
+            if record.get("cleared_at"):
+                events["reentry"].add(symbol)
+            record["entered_at"] = now_iso
+            events["entered"].add(symbol)
+        elif record.get("direction") and record["direction"] != direction:
+            events["reversal"].add(symbol)
+        if was_member and isinstance(record.get("tier"), int) and tier > record["tier"]:
+            events["escalation"].add(symbol)
+        record["member"] = True
+        record["direction"] = direction
+        record["tier"] = tier
+    for symbol, record in list(symbol_state.items()):
+        if not isinstance(record, dict) or record.get("member") is not True or symbol in current:
+            continue
+        item = by_symbol.get(symbol)
+        if item is None or item.get("move_pct") is None:
+            continue  # missing/invalid observation: preserve membership
+        record["member"] = False
+        record["cleared_at"] = now_iso
+        events["cleared"].add(symbol)
+    return events
+
+
+def _symbol_cooled_down(
+    symbol: str,
+    symbol_state: dict[str, Any],
+    events: dict[str, set[str]],
+    now: datetime,
+    cooldown_minutes: float,
+) -> bool:
+    """True only for a same-direction, same-or-lower-tier repeat in-window.
+
+    Reversal, tier escalation above the last alerted tier, and re-entry
+    always bypass; recovery bypasses at the caller level.
+    """
+    record = symbol_state.get(symbol)
+    if not isinstance(record, dict):
+        return False
+    if symbol in events.get("reentry", set()) or symbol in events.get("reversal", set()):
+        return False
+    last_direction = record.get("last_alerted_direction")
+    if not last_direction or record.get("direction") != last_direction:
+        return False
+    last_tier = record.get("last_alerted_tier")
+    tier = record.get("tier")
+    if isinstance(last_tier, int) and isinstance(tier, int) and tier > last_tier:
+        return False
+    last_at = record.get("last_alerted_at")
+    if not last_at:
+        return False
+    try:
+        elapsed = (now - datetime.fromisoformat(last_at)).total_seconds()
+    except (TypeError, ValueError):
+        return False
+    return 0 <= elapsed < cooldown_minutes * 60
+
+
+def _cooldown_suppresses_world(
+    world_signature: dict[str, str],
+    previous_world_signature: dict[str, str] | None,
+    symbol_state: dict[str, Any],
+    events: dict[str, set[str]],
+    now: datetime,
+    cooldown_minutes: float,
+) -> bool:
+    """True when the only world change is cooled-down repeat entries."""
+    entered, cleared = market_events(world_signature, previous_world_signature)
+    if cleared or events.get("cleared") or not entered:
+        return False
+    return all(
+        _symbol_cooled_down(symbol, symbol_state, events, now, cooldown_minutes)
+        for symbol in entered
+    )
+
+
+def _valid_symbol_state(value: Any) -> bool:
+    if not isinstance(value, dict):
+        return False
+    allowed = {
+        "member", "direction", "tier", "entered_at", "cleared_at",
+        "last_alerted_at", "last_alerted_direction", "last_alerted_tier",
+    }
+    for symbol, record in value.items():
+        if not isinstance(symbol, str) or not isinstance(record, dict) or set(record) - allowed:
+            return False
+        if "member" in record and not isinstance(record["member"], bool):
+            return False
+        for key in ("direction", "last_alerted_direction"):
+            if key in record and record[key] not in ("up", "down", None):
+                return False
+        for key in ("tier", "last_alerted_tier"):
+            field = record.get(key)
+            if key in record and field is not None and (
+                isinstance(field, bool) or not isinstance(field, int) or field < 0
+            ):
+                return False
+        for key in ("entered_at", "cleared_at", "last_alerted_at"):
+            field = record.get(key)
+            if field is None:
+                continue
+            if not isinstance(field, str):
+                return False
+            try:
+                parsed = datetime.fromisoformat(field)
+            except ValueError:
+                return False
+            if parsed.tzinfo is None:
+                return False
+    return True
+
+
 def _build_market_detail(
     alert_id: str,
     alert_type: str,
@@ -447,12 +626,17 @@ def _build_market_detail(
             "label": item.get("label", symbol),
             "category": item.get("category", "custom"),
             "move_pct": float(item["move_pct"]),
+            "tier": _move_tier(item["move_pct"], threshold),
+            "confirm_4h": item.get("confirm_4h", "UNKNOWN"),
+            "confirm_basis": item.get("confirm_basis", "none"),
             "price": item.get("price"),
             "bar_end_utc": item.get("bar_end_utc"),
             "threshold_pct": float(threshold),
             "age_minutes": round(float(age_hours) * 60) if isinstance(age_hours, (int, float)) else None,
             "status": item.get("status", "unknown"),
         })
+    # Rank by threshold-relative magnitude (never a confidence score).
+    triggered.sort(key=lambda move: (-(abs(move["move_pct"]) / move["threshold_pct"]) if move["threshold_pct"] > 0 else 0.0, move["symbol"]))
     entered, cleared = market_events(world_signature, previous_world_signature)
     cleared_labels = [by_symbol.get(symbol, {}).get("label", symbol) for symbol in cleared]
     reclaim = _setting("GOW_BTC_RECLAIM_USD", 45000.0)
@@ -460,11 +644,39 @@ def _build_market_detail(
     book = snapshot.get("local_book")
     usable = sum(item.get("move_pct") is not None for item in items)
     active = sum(item.get("status") == "active" for item in items)
+    # Provenance is per feed/symbol: no cross-feed timestamp is presented as
+    # if every source were equally fresh. The only aggregate is the oldest
+    # triggered evidence, labelled as such.
+    world_evidence = {
+        move["symbol"]: {
+            "source": "yahoo_1h",
+            "bar_end_utc": move["bar_end_utc"],
+            "status": move["status"],
+            "confirm_4h": move["confirm_4h"],
+            "confirm_basis": move["confirm_basis"],
+        }
+        for move in triggered
+    }
+    evidence_stamps = []
+    for move in triggered:
+        if move["bar_end_utc"]:
+            try:
+                evidence_stamps.append(datetime.fromisoformat(move["bar_end_utc"]))
+            except ValueError:
+                continue
     return {
         "alert_id": alert_id,
         "alert_type": alert_type,
+        "track": "MARKET_OBSERVATION",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "triggered_moves": triggered,
+        "world_evidence": world_evidence,
+        "btc_evidence": {
+            "binance_4h_close_utc": _ms_to_iso(snapshot.get("four_hour_close_time_ms")),
+            "binance_1h_close_utc": _ms_to_iso(snapshot.get("one_hour_close_time_ms")),
+            "coinswitch_book_utc": _ms_to_iso(book.get("timestamp_ms")) if book else None,
+        },
+        "oldest_triggered_evidence_utc": min(evidence_stamps).isoformat() if evidence_stamps else None,
         "entered_symbols": entered,
         "cleared_moves": cleared_labels,
         "btc": {
@@ -523,7 +735,7 @@ def _format_notification_message(
     # Put the event that caused the notification first; keep the first screen
     # short enough to understand without opening a long global-market report.
     if moves:
-        for item in moves[:3]:
+        for item in moves[:5]:
             lines.append(
                 f"⚡ {item['label']} {item['move_pct']:+.2f}% "
                 f"(threshold {item['threshold_pct']:g}%)"
@@ -577,7 +789,7 @@ def _load_state() -> dict[str, Any]:
     allowed_fields = {
         "schema_version", "last_sent_at", "notified_states", "last_error",
         "last_observed_at", "last_observed_price", "last_observed_premium",
-        "world_alert_signature",
+        "world_alert_signature", "symbol_state",
     }
     unknown_fields = set(state) - allowed_fields
     if unknown_fields:
@@ -600,6 +812,8 @@ def _load_state() -> dict[str, Any]:
             raise MarketDataError(f"GOW state field {key} must be a finite number or null")
     if state.get("last_observed_price") is not None and state["last_observed_price"] <= 0:
         raise MarketDataError("GOW state last_observed_price must be positive")
+    if "symbol_state" in state and not _valid_symbol_state(state["symbol_state"]):
+        raise MarketDataError("GOW state field symbol_state has an invalid schema")
     for key in ("last_sent_at", "last_observed_at"):
         if state.get(key):
             try:
@@ -640,10 +854,13 @@ def _should_notify(
     states: dict[str, str],
     world_signature: dict[str, str],
     state: dict[str, Any],
+    suppress_world: bool = False,
 ) -> bool:
     previous_states = state.get("notified_states")
     signature_changed = previous_states != states
-    world_signature_changed = state.get("world_alert_signature") != world_signature
+    # Cooldown suppresses only the world-move trigger; BTC state, price,
+    # premium and heartbeat triggers are unaffected.
+    world_signature_changed = not suppress_world and state.get("world_alert_signature") != world_signature
     last_sent = state.get("last_sent_at")
     heartbeat_hours = max(1.0, _setting("GOW_HEARTBEAT_HOURS", 6.0))
     if not last_sent:
@@ -720,7 +937,32 @@ def _run_scan(args: argparse.Namespace) -> int:
         return 0
 
     recovering = bool(state.get("last_error"))
-    should_send = args.force or recovering or _should_notify(snapshot, states, world_signature, state)
+    # Durable membership is updated before world_alert_signature is
+    # overwritten below and regardless of send/suppress outcome, so
+    # suppressed symbols keep their entry/clear history.
+    symbol_state = state.get("symbol_state") if isinstance(state.get("symbol_state"), dict) else {}
+    scan_now = datetime.now(timezone.utc)
+    membership_events = _update_symbol_membership(
+        symbol_state, world_signature, world_watch, scan_now.isoformat()
+    )
+    state["symbol_state"] = symbol_state
+    try:
+        cooldown_minutes = _setting("GOW_SYMBOL_COOLDOWN_MIN", 60.0)
+        if cooldown_minutes <= 0:
+            raise MarketDataError("Invalid alert setting: GOW_SYMBOL_COOLDOWN_MIN")
+    except MarketDataError:
+        cooldown_minutes = 60.0
+    suppress_world = not args.force and not recovering and _cooldown_suppresses_world(
+        world_signature,
+        state.get("world_alert_signature"),
+        symbol_state,
+        membership_events,
+        scan_now,
+        cooldown_minutes,
+    )
+    should_send = args.force or recovering or _should_notify(
+        snapshot, states, world_signature, state, suppress_world=suppress_world
+    )
     if should_send:
         alert_type = _notification_type(
             snapshot, states, world_signature, state,
@@ -754,6 +996,12 @@ def _run_scan(args: argparse.Namespace) -> int:
         state["last_sent_at"] = datetime.now(timezone.utc).isoformat()
         state["notified_states"] = states
         state.pop("last_error", None)
+        for move in detail.get("triggered_moves", []):
+            record = symbol_state.get(move.get("symbol"))
+            if isinstance(record, dict):
+                record["last_alerted_at"] = scan_now.isoformat()
+                record["last_alerted_direction"] = world_signature.get(move.get("symbol"))
+                record["last_alerted_tier"] = move.get("tier")
         logging.info("Telegram GOW alert delivered")
         logging.info("GOW notification type=%s alert_id=%s", alert_type, alert_id if reply_markup else "none")
     else:

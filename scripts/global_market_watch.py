@@ -164,6 +164,60 @@ def _one_hour_move(
     return latest_price, ((latest_price / prior_price) - 1) * 100, bar_end, status
 
 
+def _rolling_4h_confirm(frame: Any, now: datetime, move_pct: float | None) -> str:
+    """Direction of a rolling 8x1h window, read as two consecutive 4-bar buckets.
+
+    Installed yfinance 1.3.0 supports no ``4h`` interval, so confirmation is
+    aggregated from validated closed 1h bars instead of forcing one.
+    Boundaries (all mandatory, else ``UNKNOWN``): at least 8 closed bars
+    (``stamp + 1h <= now``), strictly ordered, unique, finite and positive,
+    with every consecutive gap equal to 1h within +/-0.05h. The window is
+    anchored to the latest closed bar (rolling), never aligned to exchange
+    4h boundaries, so a session/weekend gap makes the window ``UNKNOWN``.
+    Direction compares the latest close with the close 4 bars earlier (the
+    end of the prior bucket); a flat comparison is ``UNKNOWN``.
+    """
+    if move_pct is None or move_pct == 0:
+        return "UNKNOWN"
+    closes = _close_column(frame)
+    if closes is None:
+        return "UNKNOWN"
+    try:
+        entries = list(closes.items())
+    except (AttributeError, TypeError):
+        return "UNKNOWN"
+    points: list[tuple[datetime, float]] = []
+    try:
+        for stamp, raw_price in entries:
+            price = float(raw_price)
+            if math.isnan(price):
+                continue
+            if not math.isfinite(price) or price <= 0:
+                return "UNKNOWN"
+            points.append((_as_utc(stamp), price))
+    except (TypeError, ValueError, OverflowError, AttributeError):
+        return "UNKNOWN"
+    times = [point[0] for point in points]
+    if times != sorted(times) or len(set(times)) != len(times):
+        return "UNKNOWN"
+    closed = [price for stamp, price in points if stamp + timedelta(hours=1) <= now]
+    if len(closed) < 8:
+        return "UNKNOWN"
+    stamps = [stamp for stamp, _price in points if stamp + timedelta(hours=1) <= now][-8:]
+    if any(abs((b - a).total_seconds() / 3600 - 1.0) > 0.05 for a, b in zip(stamps, stamps[1:])):
+        return "UNKNOWN"
+    window = closed[-8:]
+    bucket_move_sign = 0
+    if window[-1] > window[-5]:
+        bucket_move_sign = 1
+    elif window[-1] < window[-5]:
+        bucket_move_sign = -1
+    if bucket_move_sign == 0:
+        return "UNKNOWN"
+    move_sign = 1 if move_pct > 0 else -1
+    return "ALIGNED" if bucket_move_sign == move_sign else "OPPOSED"
+
+
 def fetch_world_watch() -> dict[str, Any]:
     """Fetch indicative hourly bars and classify each symbol's data quality."""
     markets = configured_markets()
@@ -171,6 +225,7 @@ def fetch_world_watch() -> dict[str, Any]:
         {
             **market, "price": None, "move_pct": None, "age_hours": None,
             "bar_end_utc": None, "fresh": False, "status": "missing",
+            "confirm_4h": "UNKNOWN", "confirm_basis": "none",
         }
         for market in markets
     ]
@@ -206,6 +261,10 @@ def fetch_world_watch() -> dict[str, Any]:
             continue
         price, move_pct, bar_end, status = move
         age_hours = max(0.0, (now - bar_end).total_seconds() / 3600)
+        try:
+            confirm = _rolling_4h_confirm(frame, now, move_pct)
+        except Exception:
+            confirm = "UNKNOWN"
         item.update({
             "price": price,
             "move_pct": move_pct,
@@ -213,6 +272,8 @@ def fetch_world_watch() -> dict[str, Any]:
             "bar_end_utc": bar_end.isoformat(),
             "fresh": status == "active",
             "status": status,
+            "confirm_4h": confirm,
+            "confirm_basis": "aggregated_1h_rolling_2x4" if confirm != "UNKNOWN" else "none",
         })
     active_count = sum(item["status"] == "active" for item in results)
     usable_count = sum(item["move_pct"] is not None for item in results)
@@ -246,6 +307,10 @@ def alert_signature(watch: dict[str, Any], setting) -> dict[str, str]:
     for item in items:
         move = item.get("move_pct")
         if move is None or item.get("status") != "active" or not item.get("fresh"):
+            continue
+        # UNKNOWN confirmation never blocks the established 1h alert path;
+        # only an affirmatively OPPOSED rolling-4h direction excludes it.
+        if item.get("confirm_4h") == "OPPOSED":
             continue
         if abs(move) >= category_threshold(item.get("category", "custom"), setting):
             signature[item["symbol"]] = "up" if move > 0 else "down"
@@ -290,7 +355,8 @@ def format_world_watch(
         for item in selected:
             age = item.get("age_hours")
             age_text = "age ?" if age is None else f"age {age:.0f}h" if age >= 1 else f"age {max(1, int(age * 60))}m"
-            rows.append(f"{item['label']} {item['move_pct']:+.2f}% ({item.get('status', 'unknown')}, {age_text})")
+            confirm_token = {"ALIGNED": "4h+", "OPPOSED": "4h-"}.get(item.get("confirm_4h", "UNKNOWN"), "4h?")
+            rows.append(f"{item['label']} {item['move_pct']:+.2f}% ({item.get('status', 'unknown')}, {age_text}, {confirm_token})")
         lines.append(f"{_CATEGORY_LABELS[category]}: " + "; ".join(rows))
 
     unavailable = [item["symbol"] for item in items if item.get("move_pct") is None]
